@@ -24,7 +24,6 @@ public final class MainActivity extends Activity {
     private static final long IMMERSIVE_REHIDE_DELAY_MS = 2000;
 
     private PanelLink link;
-    private AudioLink sound;
     private PanelView panel;
     private HomeReady homeReady;
     private final Runnable reapplyImmersive = () -> {
@@ -242,13 +241,11 @@ public final class MainActivity extends Activity {
                 panel.setStatus(app.getString(R.string.status_first_boot), app.getString(R.string.status_first_boot_detail));
         }, "boot").start();
         link.start();
-        sound = new AudioLink();
-        sound.start();
+        IosService.start(this);  // iOS and its sound go on in the background
     }
 
     @Override
     protected void onStop() {
-        sound.stop();
         link.stop();
         homeReady.stop();
         link = new PanelLink(panel);
