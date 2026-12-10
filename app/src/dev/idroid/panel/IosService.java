@@ -38,7 +38,7 @@ public final class IosService extends Service {
         }
         startForeground(NOTIFICATION, notification());
         if (sound == null) {
-            sound = new AudioLink();
+            sound = new AudioLink(this);
             sound.start();
         }
         return START_NOT_STICKY;

@@ -3,14 +3,17 @@
 package dev.idroid.panel;
 
 import android.content.Context;
+import android.net.LocalSocket;
+import android.net.LocalSocketAddress;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
 
+import java.io.DataInputStream;
 import java.io.File;
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.net.Socket;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 
 /**
  * iOS on this device: ikernel (the native library libikernel.so of this package, an
@@ -39,7 +42,7 @@ final class Kernel {
     static synchronized State boot(Context c) {
         if (!hasFirmware(c)) return State.NO_FIRMWARE;
         if (process != null && process.isAlive()) return State.RUNNING;
-        if (panelAnswers()) return State.RUNNING;
+        if (panelAnswers(c)) return State.RUNNING;
         killAll();  // what is left of a boot that no longer serves the panel
         File home = home(c);
         HomeReady.forget(c);  // the new system says again when its Home Screen is up
@@ -48,6 +51,12 @@ final class Kernel {
         cmd.add(ikernel);
         cmd.add("--root");
         cmd.add(new File(home, "root").getPath());
+        cmd.add("--panel-port");
+        cmd.add("0");
+        cmd.add("--panel-socket");
+        cmd.add(PanelLink.socketPath(c).getPath());
+        cmd.add("--audio-socket");
+        cmd.add(AudioLink.socketPath(c).getPath());
         cmd.add("--battery-socket");
         cmd.add(BatteryLink.socketPath(c).getPath());
         GuestFiles.install(c, new File(home, "root"));  // the speaker's driver, the app installer, an 8-bit framebuffer
@@ -94,35 +103,26 @@ final class Kernel {
     }
 
     /**
-     * Whether a panel answers at the port. A panel says its power state as soon as it is
-     * connected (kernel/hostlink.cpp); a socket that accepts and stays silent is not one —
-     * a foreign listener (#114), or a copy of the port a guest process kept after the
-     * process that served it ended.
+     * Whether a panel answers at this app's socket: one of this app's processes that says its
+     * power state as soon as it is connected (kernel/hostlink.cpp). A socket that accepts and
+     * stays silent is not one (a copy a guest process kept after the one that served it
+     * ended); one slow to speak is, so that a live guest is not ended for a quick probe.
      */
-    private static boolean panelAnswers() {
-        try (Socket s = new Socket()) {
-            try {
-                s.connect(new InetSocketAddress("127.0.0.1", PanelLink.PORT), 300);
-            } catch (java.net.SocketTimeoutException e) {
-                // A listener that did not take the connection in time (a busy one): taken
-                // for a panel, so a live guest is not ended for a slow probe.
-                return true;
-            } catch (IOException e) {
-                return false;  // nothing listens
-            }
+    private static boolean panelAnswers(Context c) {
+        File path = PanelLink.socketPath(c);
+        if (!path.exists()) return false;
+        try (LocalSocket s = new LocalSocket()) {
+            s.connect(new LocalSocketAddress(path.getPath(), LocalSocketAddress.Namespace.FILESYSTEM));
+            if (s.getPeerCredentials().getUid() != android.os.Process.myUid()) return false;
             s.setSoTimeout(500);
-            byte[] h = new byte[16];
+            byte[] header = new byte[16];
             try {
-                new java.io.DataInputStream(s.getInputStream()).readFully(h);
+                new DataInputStream(s.getInputStream()).readFully(header);
             } catch (java.net.SocketTimeoutException e) {
-                // It accepted and is slow to speak: taken for a panel, so a live guest is
-                // not ended for a probe that was too quick.
                 return true;
-            } catch (IOException e) {
-                return false;  // accepted and closed: not a panel
             }
-            int magic = java.nio.ByteBuffer.wrap(h).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt();
-            return magic == 0x57504449  /* 'IDPW' */ || magic == 0x42464449  /* 'IDFB' */;
+            int magic = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN).getInt(0);
+            return magic == PanelLink.POWER || magic == PanelLink.FRAME;
         } catch (IOException e) {
             return false;
         }

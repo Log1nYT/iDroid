@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
 
         panel = new PanelView(this);
-        link = new PanelLink(panel);
+        link = new PanelLink(this, panel);
         panel.setLink(link);
         homeReady = new HomeReady(this, panel);
         setContentView(panel);
@@ -231,7 +231,7 @@ public final class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         final android.content.Context app = getApplicationContext();
-        new Thread(() -> {  // (it looks for a running system over the network first)
+        new Thread(() -> {  // (it looks for a running system over the panel socket first)
             boolean first = Setup.firstBoot(app);  // before the boot: it makes what tells
             Kernel.State state = Kernel.boot(app);
             homeReady.start();  // after the boot: a new one has removed what the last said
@@ -248,7 +248,7 @@ public final class MainActivity extends Activity {
     protected void onStop() {
         link.stop();
         homeReady.stop();
-        link = new PanelLink(panel);
+        link = new PanelLink(this, panel);
         panel.setLink(link);
         super.onStop();
     }
