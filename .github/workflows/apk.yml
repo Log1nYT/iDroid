@@ -10,7 +10,7 @@ name: APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'ci/**']
     tags: ['v*']
     paths-ignore: ['site/**', '**/*.md', '.github/workflows/site.yml', '.github/workflows/issues.yml', '.github/workflows/pr-review.yml', '.github/ISSUE_TEMPLATE/**', '.github/scripts/**', '.github/prompts/**']
   pull_request:
@@ -133,6 +133,8 @@ jobs:
 
       - name: APK
         run: |
+          # A fork's builds go over the local ones (scripts/repack-apk.sh: the CI's code + 1000).
+          [[ "$GITHUB_REPOSITORY" == tiann/* ]] || export VERSION_CODE=$((2000 + GITHUB_RUN_NUMBER))
           scripts/build-apk.sh | tee build/apk.log
           # Every part is in it: build-apk.sh only warns about a missing one.
           if grep '^build-apk.sh: no' build/apk.log; then exit 1; fi
