@@ -62,7 +62,9 @@ writes compressed the other reads wrong (`freedreno_dev_info.h`). Mesa leaves it
 as the first system drivers had it; the system driver of recent firmware sets it (Samsung's One UI
 builds of Turnip turn it on for the same reason). Which one a firmware has cannot be read from the
 app, so the app has Turnip leave its buffers uncompressed (`TU_DEBUG=noubwc`, run E2): no dots on
-any firmware, at some cost in bandwidth.
+any firmware, at some cost in bandwidth. The exception is the Xiaomi 13 family (`fuxi`, `nuwa`,
+`ishtar`) on Android 16, whose HyperOS driver sets the hint: there the app keeps UBWC with the hint
+(run E3) by default (`Gpu.ubwcHint`).
 
 Where the firmware's system driver is known to set the hint, `files/gpu-host.args` (which comes
 after the app's options) can turn compression back on with the hint, as run E3 did on the test

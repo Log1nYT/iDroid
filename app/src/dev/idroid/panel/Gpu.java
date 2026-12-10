@@ -166,8 +166,20 @@ final class Gpu {
     private static List<String> driver(Context c, boolean turnip) {
         List<String> o = new ArrayList<>();
         if (!turnip) return o;
-        Collections.addAll(o, "--env", "TU_DEBUG=noubwc", "--driver", c.getApplicationInfo().nativeLibraryDir);
+        Collections.addAll(o, "--env", ubwcHint() ? "FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1" : "TU_DEBUG=noubwc",
+                "--driver", c.getApplicationInfo().nativeLibraryDir);
         return o;
+    }
+
+    /**
+     * The Xiaomi 13 family (fuxi, nuwa, ishtar) on HyperOS with Android 16: its system driver sets
+     * TP_UBWC_FLAG_HINT (run E3 on the 13 Ultra, docs/gpu/adreno-740-turnip.md), so Turnip keeps
+     * UBWC with the hint on: 71 to 101 frames a second while scrolling, against up to 87 uncompressed.
+     */
+    // ponytail: device list + SDK gate, not a read of the driver's hint; diamond dots on one = drop it here.
+    private static boolean ubwcHint() {
+        return android.os.Build.VERSION.SDK_INT >= 36
+                && java.util.Arrays.asList("fuxi", "nuwa", "ishtar").contains(android.os.Build.DEVICE);
     }
 
     /** Records the driver that took the device, with this package's and this system's stamp. */
