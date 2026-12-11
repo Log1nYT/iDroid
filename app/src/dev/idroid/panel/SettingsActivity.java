@@ -152,6 +152,7 @@ public final class SettingsActivity extends Activity {
                     getString(on ? R.string.settings_watch_charger_on : R.string.settings_watch_charger_off),
                     v -> { BatteryLink.setWatchOnCharger(this, !on); go(Page.MAIN); });
         }
+        daily();
         g = group(null);
         row(g, getString(R.string.settings_feedback), getString(R.string.settings_feedback_detail), v -> feedback());
         logsDetail = row(g, getString(R.string.settings_logs), getString(R.string.settings_logs_detail), v -> shareLogs());
@@ -159,6 +160,84 @@ public final class SettingsActivity extends Activity {
         g = group(null);
         row(g, getString(R.string.settings_about), null, v -> go(Page.ABOUT));
         row(g, getString(R.string.settings_licenses), null, v -> go(Page.LICENSES));
+    }
+
+    /**
+     * The choices for using iOS here every day (Daily): kept running in the background, the
+     * screen's sleep, the app as Android's Home screen, and Android's own apps.
+     */
+    private void daily() {
+        LinearLayout g = group(getString(R.string.daily_title));
+        boolean bg = Daily.background(this);
+        row(g, getString(R.string.daily_background), getString(bg ? R.string.daily_background_on : R.string.daily_off), v -> {
+            Daily.setBackground(this, !bg);
+            if (bg) IosService.stop(this);
+            go(Page.MAIN);
+        });
+        boolean screen = Daily.keepScreenOn(this);
+        row(g, getString(R.string.daily_screen), getString(screen ? R.string.daily_screen_on : R.string.daily_screen_off), v -> {
+            Daily.setKeepScreenOn(this, !screen);
+            go(Page.MAIN);
+        });
+        boolean home = Daily.homeOffered(this) && Daily.isHome(this);
+        row(g, getString(R.string.daily_home), getString(home ? R.string.daily_home_on : R.string.daily_home_off), v -> {
+            if (home) stopBeingHome(); else becomeHome();
+        });
+        boolean pin = Daily.pinned(this);
+        row(g, getString(R.string.daily_pin), getString(pin ? R.string.daily_pin_on : R.string.daily_pin_off), v -> {
+            Daily.setPinned(this, !pin);
+            go(Page.MAIN);
+        });
+        row(g, getString(R.string.apps_title), getString(R.string.daily_apps_detail),
+                v -> startActivity(new android.content.Intent(this, AppsActivity.class)));
+        row(g, getString(R.string.daily_vendor), getString(R.string.daily_vendor_detail), v -> {
+            try {
+                startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:" + getPackageName())));
+            } catch (RuntimeException ignored) { }
+        });
+    }
+
+    /** Offers the app as Android's Home screen and opens Android's choice of it. */
+    private void becomeHome() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.daily_home)
+                .setMessage(R.string.daily_home_explain)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    Daily.setHomeOffered(this, true);
+                    openHomeChoice();
+                })
+                .show();
+    }
+
+    /** Gives Android's launcher back: the app no longer offers itself, and Android asks again. */
+    private void stopBeingHome() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.daily_home)
+                .setMessage(R.string.daily_home_undo)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    Daily.setHomeOffered(this, false);
+                    openHomeChoice();
+                })
+                .show();
+    }
+
+    private void openHomeChoice() {
+        try {
+            startActivity(new android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS));
+        } catch (RuntimeException e) {  // a phone without that page: its default apps
+            try {
+                startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
+            } catch (RuntimeException ignored) { }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (page == Page.MAIN) render();  // back from Android's settings: what they changed
     }
 
     /**
@@ -199,7 +278,7 @@ public final class SettingsActivity extends Activity {
         ImageView icon = new ImageView(this);
         icon.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
         head.addView(icon, new LinearLayout.LayoutParams(dp(88), dp(88)));
-        TextView name = label(head, "iDroid", 24, WHITE);
+        TextView name = label(head, getString(R.string.app_name), 24, WHITE);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         name.setPadding(0, dp(10), 0, 0);
         name.setGravity(Gravity.CENTER_HORIZONTAL);

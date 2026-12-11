@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package dev.idroid.panel;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+
+/**
+ * The choices that make iOS here a phone to use every day (SettingsActivity, "Daily use"):
+ * iOS kept running with its sound when the app is in the background (IosService), the
+ * screen's sleep, and the app as Android's Home screen (HomeAlias), so that Android's Home
+ * gesture and button bring iOS's Home Screen instead of Android's launcher.
+ */
+final class Daily {
+    private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin";
+    /** The activity alias that answers Android's Home intent (AndroidManifest.xml). */
+    static final String HOME_ALIAS = "dev.idroid.panel.HomeAlias";
+
+    private Daily() { }
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** iOS and its sound go on while the app is in the background: on unless turned off. */
+    static boolean background(Context c) {
+        return prefs(c).getBoolean(BACKGROUND, true);
+    }
+
+    static void setBackground(Context c, boolean on) {
+        prefs(c).edit().putBoolean(BACKGROUND, on).apply();
+    }
+
+    /** The screen stays on while iOS shows: off, so Android's own sleep timer applies. */
+    static boolean keepScreenOn(Context c) {
+        return prefs(c).getBoolean(KEEP_SCREEN_ON, false);
+    }
+
+    static void setKeepScreenOn(Context c, boolean on) {
+        prefs(c).edit().putBoolean(KEEP_SCREEN_ON, on).apply();
+    }
+
+    /**
+     * iOS is pinned to the screen (Android's screen pinning): Android's Home and Recents
+     * gestures do nothing until it is unpinned. Off unless turned on.
+     */
+    static boolean pinned(Context c) {
+        return prefs(c).getBoolean(PIN, false);
+    }
+
+    static void setPinned(Context c, boolean on) {
+        prefs(c).edit().putBoolean(PIN, on).apply();
+    }
+
+    private static ComponentName homeAlias(Context c) {
+        return new ComponentName(c.getPackageName(), HOME_ALIAS);
+    }
+
+    /** Whether the app offers itself as Android's Home screen (the alias is enabled). */
+    static boolean homeOffered(Context c) {
+        int s = c.getPackageManager().getComponentEnabledSetting(homeAlias(c));
+        return s == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+    }
+
+    static void setHomeOffered(Context c, boolean on) {
+        c.getPackageManager().setComponentEnabledSetting(homeAlias(c),
+                on ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP);
+    }
+
+    /** Whether Android now takes this app as its Home screen. */
+    static boolean isHome(Context c) {
+        android.content.Intent home = new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_HOME);
+        android.content.pm.ResolveInfo r = c.getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+        return r != null && r.activityInfo != null && c.getPackageName().equals(r.activityInfo.packageName);
+    }
+}

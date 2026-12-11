@@ -64,7 +64,7 @@ public final class MainActivity extends Activity {
             return;
         }
         BatteryLink.start(this);  // the phone's battery, for the iOS running here
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // The screen's sleep: Android's own timer unless the settings keep it on (onResume).
         // The whole screen, under the system bars and around a camera cutout, as the
         // phone's own panel goes around its.
         if (Build.VERSION.SDK_INT >= 28) configureDisplayCutout();
@@ -84,13 +84,43 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 34) followBackGestures();
         else if (Build.VERSION.SDK_INT >= 33) takeBack();
         if (savedInstanceState == null) Installer.handle(this, getIntent());  // IPA files (InstallActivity)
-        UpdateCheck.onLaunch(this);  // a newer release on GitHub: offered in a dialog
+        // No offer of the project's own releases at a start: they are another app than this
+        // build (another package), which the settings' check still finds.
+        askForNotifications();
     }
+
+    /** Whether the activity is on the screen, from its resume to its stop (a Home press pauses it first). */
+    private boolean inFront;
 
     @Override
     protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
+        // Android's Home (its gesture or button) with this app as the Home screen (Daily): iOS's
+        // Home when iOS was already on the screen, as a launcher's Home goes to its first page;
+        // from another app it only brings iOS back, as it was.
+        if (android.content.Intent.ACTION_MAIN.equals(intent.getAction())
+                && intent.hasCategory(android.content.Intent.CATEGORY_HOME)) {
+            if (inFront && panel.showsIos()) {
+                link.key(PanelLink.USAGE_HOME, true);
+                link.key(PanelLink.USAGE_HOME, false);
+            }
+            return;
+        }
         Installer.handle(this, intent);
+    }
+
+    /**
+     * Android 13 shows a foreground service's notification only with this permission, and the
+     * service (IosService) is what keeps iOS alive in the background: asked for once.
+     */
+    private void askForNotifications() {
+        if (Build.VERSION.SDK_INT < 33 || !Daily.background(this)) return;
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            return;
+        android.content.SharedPreferences p = getSharedPreferences("daily", MODE_PRIVATE);
+        if (p.getBoolean("asked-notifications", false)) return;
+        p.edit().putBoolean("asked-notifications", true).apply();
+        requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 72);
     }
 
     /** A completed back with no left-edge gesture takes iOS Home, or leaves an empty panel. */
@@ -280,7 +310,25 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        inFront = true;
+        if (Daily.keepScreenOn(this)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         applyImmersiveMode();
+        pin();
+    }
+
+    /**
+     * Pins iOS to the screen where the settings say so (Daily.pinned), so that no swipe takes
+     * Android's Home or Recents. Android asks once each time whether to pin, and says how to
+     * unpin (holding Back and Recents, or a swipe up and hold): that is its to say, not ours.
+     */
+    private void pin() {
+        android.app.ActivityManager am = getSystemService(android.app.ActivityManager.class);
+        boolean now = am != null && am.getLockTaskModeState() != android.app.ActivityManager.LOCK_TASK_MODE_NONE;
+        try {
+            if (Daily.pinned(this) && !now) startLockTask();
+            else if (!Daily.pinned(this) && now) stopLockTask();
+        } catch (RuntimeException ignored) { }
     }
 
     @Override
@@ -314,7 +362,10 @@ public final class MainActivity extends Activity {
             int port = Kernel.panelPort;
             if (state != Kernel.State.FAILED && port > 0) {
                 startLink.start(port);
-                startSound.start(port + 1);
+                // The speaker's link is the background service's where it runs (IosService), so
+                // that iOS goes on being heard with the app in the background; else this one's.
+                boolean kept = state == Kernel.State.RUNNING && Daily.background(app) && IosService.start(app, port);
+                if (!kept) startSound.start(port + 1);
             }
             if (homeReady != null) homeReady.start();  // after the boot: a new one has removed what the last said
             if (state == Kernel.State.FAILED)
@@ -434,6 +485,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onStop() {
+        inFront = false;
         if (camera != null) { camera.close(); camera = null; }
         if (haptics != null) { haptics.close(); haptics = null; }
         volumeHandler.removeCallbacks(volumePoll);

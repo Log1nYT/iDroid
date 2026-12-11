@@ -67,6 +67,8 @@ final class CameraLink implements Closeable {
     private Integer cameraRotation;
     private boolean previewShot;
     private int copyRotation;
+    /** The preview's frame rate, steady where the camera allows it (fpsRange). */
+    private android.util.Range<Integer> fps;
 
     CameraLink(Activity activity) throws IOException {
         this.activity = activity;
@@ -168,6 +170,7 @@ final class CameraLink implements Closeable {
                         camera = device;
                         cameraRotation = rotation;
                         copyRotation = softwareRotation;
+                        fps = fpsRange(info);
                         startPreview(client, sizes, info);
                     }
                     @Override public void onDisconnected(CameraDevice device) {
@@ -187,6 +190,24 @@ final class CameraLink implements Closeable {
             Log.w("iDroidCamera", "Cannot open requested camera", e);
         }
         disconnect(client.socket);
+    }
+
+    /**
+     * The preview's frame-rate range: up to 30 frames a second (more is more than the copy to
+     * iOS keeps up with), the one whose lowest rate is the highest, so that [30, 30] wins over
+     * [15, 30]. Null where the camera says none.
+     */
+    static android.util.Range<Integer> fpsRange(CameraCharacteristics info) {
+        android.util.Range<Integer>[] ranges = info.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+        if (ranges == null) return null;
+        android.util.Range<Integer> best = null;
+        for (android.util.Range<Integer> r : ranges) {
+            if (r.getUpper() > 30) continue;
+            if (best == null || r.getUpper() > best.getUpper()
+                    || (r.getUpper().equals(best.getUpper()) && r.getLower() > best.getLower()))
+                best = r;
+        }
+        return best;
     }
 
     private static Size[] yuvSizes(CameraCharacteristics info) {
@@ -292,6 +313,10 @@ final class CameraLink implements Closeable {
         CaptureRequest.Builder builder = camera.createCaptureRequest(template);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && cameraRotation != null)
             builder.set(CaptureRequest.SCALER_ROTATE_AND_CROP, cameraRotation);
+        // A steady rate: left to itself the exposure drops the preview to 15 frames a second
+        // or less indoors, and iOS's camera stutters (fpsRange).
+        if (template == CameraDevice.TEMPLATE_PREVIEW && fps != null)
+            builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps);
         builder.addTarget(target);
         return builder.build();
     }
@@ -353,36 +378,52 @@ final class CameraLink implements Closeable {
     private ImageReader makeReader(Client client, OutputStream out, Size size, int tag) {
         int width = size.getWidth(), height = size.getHeight(), rotation = copyRotation;
         int payload = 1 + Long.BYTES;
-        byte[] frame = new byte[payload + width * height * 3 / 2];
-        byte[] row = new byte[width];
-        frame[0] = (byte) tag;
-        ByteBuffer header = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
+        // Two frames for the preview, one for stills: the next preview frame is copied while
+        // the last one is still being written to iOS, instead of after it (one buffer each
+        // way halved the rate the guest saw).
+        final int count = tag == 0 ? 2 : 1;
+        final byte[][] frames = new byte[count][payload + width * height * 3 / 2];
+        final ByteBuffer[] headers = new ByteBuffer[count];
+        for (int i = 0; i < count; i++) {
+            frames[i][0] = (byte) tag;
+            headers[i] = ByteBuffer.wrap(frames[i]).order(ByteOrder.LITTLE_ENDIAN);
+        }
+        final byte[][] scratch = new byte[1][];  // a plane's bytes, read at once (copyPlane)
         ImageReader images = ImageReader.newInstance(width, height, ImageFormat.YUV_420_888, 3);
         images.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener() {
-            private boolean sending;
+            private final boolean[] busy = new boolean[count];
+
+            private int free() {
+                for (int i = 0; i < count; i++) if (!busy[i]) return i;
+                return -1;
+            }
 
             @Override public void onImageAvailable(ImageReader source) {
                 if (current != client || (source != reader && source != stillReader)) return;
-                if (sending && tag == 1) return;
+                if (tag == 1 && free() < 0) return;
+                final int slot;
                 try (Image image = tag == 1 ? source.acquireNextImage() : source.acquireLatestImage()) {
-                    // Always drain preview buffers, even while the guest is busy consuming the last frame.
-                    if (image == null || sending) return;
-                    header.putLong(1, image.getTimestamp());
+                    // Always drain preview buffers, even while the guest is busy consuming the last frames.
+                    slot = free();
+                    if (image == null || slot < 0) return;
+                    byte[] frame = frames[slot];
+                    headers[slot].putLong(1, image.getTimestamp());
                     Image.Plane[] planes = image.getPlanes();
-                    copyPlane(planes[0], frame, payload, width, height, 1, row, rotation);
-                    copyPlane(planes[1], frame, payload + width * height, width / 2, height / 2, 2, row, rotation);
-                    copyPlane(planes[2], frame, payload + width * height + 1, width / 2, height / 2, 2, row, rotation);
+                    copyPlane(planes[0], frame, payload, width, height, 1, scratch, rotation);
+                    copyPlane(planes[1], frame, payload + width * height, width / 2, height / 2, 2, scratch, rotation);
+                    copyPlane(planes[2], frame, payload + width * height + 1, width / 2, height / 2, 2, scratch, rotation);
                     if (tag == 0) {
                         frame[0] = (byte) (previewShot ? 1 : 0);
                         previewShot = false;
                     }
                 }
-                sending = true;
+                busy[slot] = true;
+                final byte[] send = frames[slot];
                 sender.post(() -> {
-                    try { out.write(frame); }
+                    try { out.write(send); }
                     catch (IOException e) { disconnect(client.socket); }
                     handler.post(() -> {
-                        sending = false;
+                        busy[slot] = false;
                         if (tag == 1) onImageAvailable(source);
                     });
                 });
@@ -405,10 +446,31 @@ final class CameraLink implements Closeable {
         } catch (CameraAccessException | IllegalStateException e) { disconnect(client.socket); }
     }
 
-    private static void copyPlane(Image.Plane plane, byte[] frame, int offset, int width,
-                                  int height, int step, byte[] rowBuffer, int rotation) {
+    /** The side of the square a rotated plane is copied in: both its rows stay in the cache. */
+    private static final int TILE = 32;
+
+    /**
+     * One plane of a YUV image into the frame, turned by `rotation` degrees, every `step`th
+     * byte (the chroma's go into one interleaved plane). The plane's bytes are read in one
+     * go (one copy out of the camera's buffer, not one a row or a pixel), and a turned plane
+     * is copied a square at a time: a turn by 90 degrees writes each row's pixels down a
+     * column, and pixel by pixel across the whole width that went to memory once a pixel.
+     */
+    static void copyPlane(Image.Plane plane, byte[] frame, int offset, int width,
+                          int height, int step, byte[][] scratch, int rotation) {
         ByteBuffer data = plane.getBuffer();
-        int first = data.position(), stride = plane.getPixelStride();
+        int first = data.position(), stride = plane.getPixelStride(), rowStride = plane.getRowStride();
+        int length = data.remaining();
+        byte[] src = scratch[0];
+        if (src == null || src.length < length) src = scratch[0] = new byte[length];
+        data.get(src, 0, length);
+        data.position(first);
+        copyPlane(src, length, rowStride, stride, frame, offset, width, height, step, rotation);
+    }
+
+    /** copyPlane's work on the plane's bytes (`length` of `src`); apart for its test. */
+    static void copyPlane(byte[] src, int length, int rowStride, int stride, byte[] frame, int offset,
+                          int width, int height, int step, int rotation) {
         int rowStep = width * step, columnStep = step;
         switch (rotation) {
             case 90:
@@ -427,18 +489,28 @@ final class CameraLink implements Closeable {
                 columnStep = -height * step;
                 break;
         }
-        for (int y = 0; y < height; y++) {
-            int row = first + y * plane.getRowStride();
-            data.position(row);
-            if (rotation == 0 && step == 1 && stride == 1) {
-                data.get(frame, offset, width);
-            } else if ((width - 1) * stride < rowBuffer.length) {
-                data.get(rowBuffer, 0, (width - 1) * stride + 1);
-                for (int x = 0; x < width; x++) frame[offset + columnStep * x] = rowBuffer[stride * x];
-            } else {
-                for (int x = 0; x < width; x++) frame[offset + columnStep * x] = data.get(row + stride * x);
+        if (rotation == 0 || rotation == 180) {
+            for (int y = 0; y < height; y++) {
+                int row = y * rowStride, to = offset + y * rowStep;
+                if (rotation == 0 && step == 1 && stride == 1) {
+                    System.arraycopy(src, row, frame, to, width);
+                } else {
+                    int end = Math.min(width, (length - row + stride - 1) / stride);
+                    for (int x = 0; x < end; x++) frame[to + columnStep * x] = src[row + stride * x];
+                }
             }
-            offset += rowStep;
+            return;
+        }
+        for (int y0 = 0; y0 < height; y0 += TILE) {
+            int y1 = Math.min(height, y0 + TILE);
+            for (int x0 = 0; x0 < width; x0 += TILE) {
+                int x1 = Math.min(width, x0 + TILE);
+                for (int y = y0; y < y1; y++) {
+                    int row = y * rowStride, to = offset + y * rowStep;
+                    int end = Math.min(x1, (length - row + stride - 1) / stride);
+                    for (int x = x0; x < end; x++) frame[to + columnStep * x] = src[row + stride * x];
+                }
+            }
         }
     }
 
