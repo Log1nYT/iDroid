@@ -197,4 +197,37 @@
     <string name="apps_pinned">iOS закріплено на екрані: спершу відкріпіть (проведіть угору й затримайте або затисніть «Назад» і «Останні»)</string>
     <string name="daily_status_bar">Рядок стану з Android</string>
     <string name="daily_status_bar_on">Wi‑Fi, мобільна мережа й Bluetooth у рядку стану самої iOS</string>
+
+    <!-- Дзвінки через телефонію Android (DialerActivity, CallActivity, CallService). -->
+    <string name="call_channel_incoming">Вхідні дзвінки</string>
+    <string name="call_channel_ongoing">Поточні дзвінки</string>
+    <string name="call_unknown">Невідомий</string>
+    <string name="call_incoming">Вхідний дзвінок</string>
+    <string name="call_ongoing">Триває дзвінок</string>
+    <string name="call_calling">Виклик…</string>
+    <string name="call_ended">Дзвінок завершено</string>
+    <string name="call_on_hold">На утриманні</string>
+    <string name="call_on_hold_other">На утриманні: %1$s (торкніться, щоб перемкнутися)</string>
+    <string name="call_other">Також на лінії: %1$s</string>
+    <string name="call_choose_sim">Виберіть SIM-карту для дзвінка</string>
+    <string name="call_answer">Відповісти</string>
+    <string name="call_decline">Відхилити</string>
+    <string name="call_end">Завершити</string>
+    <string name="call_mute">Без звуку</string>
+    <string name="call_keypad">Клавіатура</string>
+    <string name="call_hide_keypad">Сховати клавіатуру</string>
+    <string name="call_speaker">Динамік</string>
+    <string name="call_bluetooth">Bluetooth</string>
+    <string name="call_hold">Утримати</string>
+    <string name="call_add">Додати</string>
+    <string name="call_call">Дзвонити</string>
+    <string name="call_recents">Недавні</string>
+    <string name="call_contacts">Контакти</string>
+    <string name="call_search">Пошук контактів</string>
+    <string name="call_missed">Пропущений</string>
+    <string name="call_outgoing">Вихідний</string>
+    <string name="call_incoming_log">Вхідний</string>
+    <string name="call_declined">Відхилений</string>
+    <string name="call_failed">Не вдалося здійснити дзвінок</string>
+    <string name="call_make_default">Зробіть Daily OS застосунком для дзвінків, щоб дзвінки відкривалися тут</string>
 </resources>
