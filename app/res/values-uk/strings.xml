@@ -156,7 +156,7 @@
     <string name="licenses_robot">Робот Android (Google)</string>
     <string name="licenses_missing">У цій збірці немає %1$s.</string>
 
-    <string name="update_title">Вийшов iDroid %1$s (у вас %2$s)</string>
+    <string name="update_title">Вийшов Daily OS %1$s (у вас %2$s)</string>
     <string name="update_no_notes">У цього випуску немає опису.</string>
     <string name="update_download">Завантажити</string>
     <string name="update_later">Пізніше</string>

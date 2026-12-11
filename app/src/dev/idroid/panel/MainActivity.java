@@ -84,8 +84,7 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 34) followBackGestures();
         else if (Build.VERSION.SDK_INT >= 33) takeBack();
         if (savedInstanceState == null) Installer.handle(this, getIntent());  // IPA files (InstallActivity)
-        // No offer of the project's own releases at a start: they are another app than this
-        // build (another package), which the settings' check still finds.
+        UpdateCheck.onLaunch(this);  // a newer Daily OS release on GitHub: offered in a dialog
         askForNotifications();
     }
 
