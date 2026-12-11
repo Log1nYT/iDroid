@@ -157,13 +157,20 @@ public final class AppsActivity extends Activity {
     }
 
     private void open(App a) {
+        // A pinned screen (Daily.pinned) lets no other app's task start: Android would refuse it
+        // with no word of why.
+        android.app.ActivityManager am = getSystemService(android.app.ActivityManager.class);
+        if (am != null && am.getLockTaskModeState() != android.app.ActivityManager.LOCK_TASK_MODE_NONE) {
+            android.widget.Toast.makeText(this, R.string.apps_pinned, android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
         try {
             startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                     .setClassName(a.pkg, a.cls)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
             finish();
         } catch (RuntimeException e) {
-            android.widget.Toast.makeText(this, R.string.apps_cannot_open, android.widget.Toast.LENGTH_SHORT).show();
+            android.widget.Toast.makeText(this, getString(R.string.apps_cannot_open, a.label), android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 
