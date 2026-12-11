@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
     private float sentVolume = -1;   // what the phone last told iOS
     private volatile long guestAt;   // when iOS's last came
     private PanelView panel;
+    private Island island;  // the top island over iOS's screen (Daily); none on a watch
     private HomeReady homeReady;
     private boolean watch;
     private Thread bootWatch;  // the boot's end, if this app process started it (watchBoot)
@@ -78,7 +79,10 @@ public final class MainActivity extends Activity {
         watch = Device.current(this) == Device.WATCH;
         // The watch's system has no daemon of ours to say its face is up (PanelView waits instead).
         if (!watch) homeReady = new HomeReady(this, panel);
-        if (watch) setContentView(withWatchCase(panel)); else setContentView(panel);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.addView(watch ? withWatchCase(panel) : panel);
+        if (!watch) root.addView(island = new Island(this, true));
+        setContentView(root);
         if (Build.VERSION.SDK_INT >= 30) installImmersiveInsetsListener();
         applyImmersiveMode();
         if (Build.VERSION.SDK_INT >= 34) followBackGestures();
@@ -407,6 +411,11 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(ringerMode, ringer, android.content.Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(ringerMode, ringer);
         startLink.ringer(audio.getRingerMode() == android.media.AudioManager.RINGER_MODE_NORMAL);
+        if (island != null) {
+            boolean on = Daily.island(this);
+            island.setVisibility(on ? View.VISIBLE : View.GONE);
+            if (on) island.start();
+        }
     }
 
     /**
@@ -503,6 +512,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStop() {
         inFront = false;
+        if (island != null) island.stop();
         if (camera != null) { camera.close(); camera = null; }
         if (haptics != null) { haptics.close(); haptics = null; }
         volumeHandler.removeCallbacks(volumePoll);

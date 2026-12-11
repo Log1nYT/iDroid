@@ -230,4 +230,17 @@
     <string name="call_declined">Відхилений</string>
     <string name="call_failed">Не вдалося здійснити дзвінок</string>
     <string name="call_make_default">Зробіть Daily OS застосунком для дзвінків, щоб дзвінки відкривалися тут</string>
+
+    <string name="daily_island">Острівець угорі</string>
+    <string name="daily_island_on">Увімкнено: дзвінки, музика, заряджання й запис видно в пігулці навколо камери</string>
+    <string name="daily_island_access">Острівець: дзвінки й музика</string>
+    <string name="daily_island_access_detail">Дзвінки: %1$s · Музика: %2$s. Торкніться, щоб дозволити</string>
+    <string name="daily_yes">дозволено</string>
+    <string name="daily_no">не дозволено</string>
+    <string name="island_call">Дзвінок</string>
+    <string name="island_incoming">Вхідний дзвінок</string>
+    <string name="island_ringing">Дзвонить</string>
+    <string name="island_recording">Запис відео</string>
+    <string name="island_charging">Заряджання</string>
+    <string name="island_percent">%1$d%%</string>
 </resources>

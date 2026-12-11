@@ -14,7 +14,8 @@ import android.content.pm.PackageManager;
  * gesture and button bring iOS's Home Screen instead of Android's launcher.
  */
 final class Daily {
-    private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin", STATUS_BAR = "status-bar";
+    private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin",
+            STATUS_BAR = "status-bar", ISLAND = "island";
     /** The activity alias that answers Android's Home intent (AndroidManifest.xml). */
     static final String HOME_ALIAS = "dev.idroid.panel.HomeAlias";
 
@@ -52,6 +53,15 @@ final class Daily {
 
     static void setPinned(Context c, boolean on) {
         prefs(c).edit().putBoolean(PIN, on).apply();
+    }
+
+    /** The top island over iOS's screen (Island): on unless turned off. */
+    static boolean island(Context c) {
+        return prefs(c).getBoolean(ISLAND, true);
+    }
+
+    static void setIsland(Context c, boolean on) {
+        prefs(c).edit().putBoolean(ISLAND, on).apply();
     }
 
     private static ComponentName homeAlias(Context c) {

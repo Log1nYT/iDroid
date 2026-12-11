@@ -193,6 +193,18 @@ public final class SettingsActivity extends Activity {
             Daily.setStatusBar(this, !bar);
             go(Page.MAIN);
         });
+        boolean island = Daily.island(this);
+        row(g, getString(R.string.daily_island), getString(island ? R.string.daily_island_on : R.string.daily_off), v -> {
+            Daily.setIsland(this, !island);
+            go(Page.MAIN);
+        });
+        if (island) {
+            boolean calls = checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            boolean music = MediaListener.granted(this);
+            row(g, getString(R.string.daily_island_access), getString(R.string.daily_island_access_detail,
+                    getString(calls ? R.string.daily_yes : R.string.daily_no), getString(music ? R.string.daily_yes : R.string.daily_no)),
+                    v -> islandAccess());
+        }
         row(g, getString(R.string.apps_title), getString(R.string.daily_apps_detail),
                 v -> startActivity(new android.content.Intent(this, AppsActivity.class)));
         row(g, getString(R.string.daily_vendor), getString(R.string.daily_vendor_detail), v -> {
@@ -201,6 +213,44 @@ public final class SettingsActivity extends Activity {
                         android.net.Uri.parse("package:" + getPackageName())));
             } catch (RuntimeException ignored) { }
         });
+    }
+
+    private static final int REQUEST_PHONE = 81;
+
+    /**
+     * What the island needs to see calls and music: the phone's state (a permission Android
+     * asks about), then notification access (a page of Android's settings).
+     */
+    private void islandAccess() {
+        if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {android.Manifest.permission.READ_PHONE_STATE}, REQUEST_PHONE);
+            return;
+        }
+        openNotificationAccess();
+    }
+
+    private void openNotificationAccess() {
+        if (MediaListener.granted(this)) return;
+        android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        if (Build.VERSION.SDK_INT >= 30)
+            i = new android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                            new android.content.ComponentName(this, MediaListener.class).flattenToString());
+        try {
+            startActivity(i);
+        } catch (RuntimeException e) {
+            try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+            catch (RuntimeException ignored) { }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == REQUEST_PHONE) {
+            render();
+            openNotificationAccess();  // music next, whatever was said to calls
+        }
     }
 
     /** Offers the app as Android's Home screen and opens Android's choice of it. */

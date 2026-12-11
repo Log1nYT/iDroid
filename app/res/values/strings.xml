@@ -240,4 +240,18 @@
     <string name="call_declined">Declined</string>
     <string name="call_failed">The call could not be placed</string>
     <string name="call_make_default">Make Daily OS the phone app, so calls open here</string>
+
+    <!-- The top island (Island, MediaListener). -->
+    <string name="daily_island">Top island</string>
+    <string name="daily_island_on">On: calls, music, charging and recording show in a pill around the camera</string>
+    <string name="daily_island_access">Island: calls and music</string>
+    <string name="daily_island_access_detail">Calls: %1$s · Music: %2$s. Tap to allow</string>
+    <string name="daily_yes">allowed</string>
+    <string name="daily_no">not allowed</string>
+    <string name="island_call">Call</string>
+    <string name="island_incoming">Incoming call</string>
+    <string name="island_ringing">Ringing</string>
+    <string name="island_recording">Recording video</string>
+    <string name="island_charging">Charging</string>
+    <string name="island_percent">%1$d%%</string>
 </resources>

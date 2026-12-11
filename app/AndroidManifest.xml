@@ -86,6 +86,16 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps a running iOS system and its audio alive while its window is in the background" />
         </service>
+        <!-- Notification access, for the top island's music and caller (Island). -->
+        <service
+            android:name=".MediaListener"
+            android:exported="true"
+            android:label="@string/daily_island"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <!-- The settings, in a task of their own: opening them from the launcher's shortcut
              (which clears the task it starts in) leaves iOS's task as it is. -->
         <activity
