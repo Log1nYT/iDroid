@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
     private float sentVolume = -1;   // what the phone last told iOS
     private volatile long guestAt;   // when iOS's last came
     private PanelView panel;
+    private FaceLock faceLock;  // face unlock's cover over everything (Daily)
     private Island island;  // the top island over iOS's screen (Daily); none on a watch
     private HomeReady homeReady;
     private boolean watch;
@@ -82,6 +83,7 @@ public final class MainActivity extends Activity {
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(watch ? withWatchCase(panel) : panel);
         if (!watch) root.addView(island = new Island(this, true));
+        root.addView(faceLock = new FaceLock(this));
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 30) installImmersiveInsetsListener();
         applyImmersiveMode();
@@ -103,7 +105,7 @@ public final class MainActivity extends Activity {
         // from another app it only brings iOS back, as it was.
         if (android.content.Intent.ACTION_MAIN.equals(intent.getAction())
                 && intent.hasCategory(android.content.Intent.CATEGORY_HOME)) {
-            if (inFront && panel.showsIos()) {
+            if (inFront && panel.showsIos() && !faceLock.locked()) {
                 link.key(PanelLink.USAGE_HOME, true);
                 link.key(PanelLink.USAGE_HOME, false);
             }
@@ -145,7 +147,7 @@ public final class MainActivity extends Activity {
 
     /** A completed back with no left-edge gesture takes iOS Home, or leaves an empty panel. */
     private void backWithoutGesture() {
-        if (panel.showsIos()) {
+        if (panel.showsIos() && !faceLock.locked()) {
             link.key(PanelLink.USAGE_HOME, true);
             link.key(PanelLink.USAGE_HOME, false);
         } else {
@@ -163,7 +165,7 @@ public final class MainActivity extends Activity {
      * not known, so nothing is done rather than a Home that a swipe from the left did not ask for.
      */
     private void backUnseen() {
-        if (!panel.showsIos()) {
+        if (!panel.showsIos() || faceLock.locked()) {
             moveTaskToBack(true);
             return;
         }
@@ -203,7 +205,7 @@ public final class MainActivity extends Activity {
                         // The left edge alone is iOS's: from the right, and from no edge (the
                         // button's, as Android 16 tells it), a back ends in backWithoutGesture.
                         fromLeft = e.getSwipeEdge() == BackEvent.EDGE_LEFT;
-                        following = fromLeft && panel.backStart(e.getTouchX(), e.getTouchY());
+                        following = fromLeft && !faceLock.locked() && panel.backStart(e.getTouchX(), e.getTouchY());
                     }
 
                     @Override
@@ -223,7 +225,7 @@ public final class MainActivity extends Activity {
                         following = fromLeft = false;
                         if (wasFollowing) panel.backEnd(true);
                         // One from the left that iOS did not take is no Home either.
-                        else if (!wasFromLeft || !panel.showsIos()) backWithoutGesture();
+                        else if (!wasFromLeft || !panel.showsIos() || faceLock.locked()) backWithoutGesture();
                     }
                 });
     }
@@ -243,6 +245,7 @@ public final class MainActivity extends Activity {
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) backUnseen();
             return true;
         }
+        if (faceLock.locked()) return super.dispatchKeyEvent(e);  // nothing reaches iOS while locked
         int usage;
         switch (e.getKeyCode()) {
             case KeyEvent.KEYCODE_VOLUME_UP: usage = PanelLink.USAGE_VOLUME_UP; break;
@@ -335,6 +338,7 @@ public final class MainActivity extends Activity {
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         applyImmersiveMode();
         pin();
+        faceLock.back();
     }
 
     /**
@@ -411,6 +415,8 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(ringerMode, ringer, android.content.Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(ringerMode, ringer);
         startLink.ringer(audio.getRingerMode() == android.media.AudioManager.RINGER_MODE_NORMAL);
+        // With face unlock, Recents shows no picture of iOS.
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!Daily.faceLock(this));
         if (island != null) {
             boolean on = Daily.island(this);
             island.setVisibility(on ? View.VISIBLE : View.GONE);
@@ -480,6 +486,12 @@ public final class MainActivity extends Activity {
     };
 
     @Override
+    protected void onActivityResult(int request, int result, android.content.Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == FaceLock.REQUEST) faceLock.result(result == RESULT_OK);
+    }
+
+    @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
         if (request == CameraLink.REQUEST && camera != null)
@@ -512,6 +524,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStop() {
         inFront = false;
+        faceLock.away();
         if (island != null) island.stop();
         if (camera != null) { camera.close(); camera = null; }
         if (haptics != null) { haptics.close(); haptics = null; }

@@ -205,6 +205,23 @@ public final class SettingsActivity extends Activity {
                     getString(calls ? R.string.daily_yes : R.string.daily_no), getString(music ? R.string.daily_yes : R.string.daily_no)),
                     v -> islandAccess());
         }
+        boolean lock = Daily.faceLock(this);
+        row(g, getString(R.string.daily_lock), getString(lock ? R.string.daily_lock_on : R.string.daily_off), v -> {
+            if (!lock && !FaceLock.secure(this)) {
+                android.widget.Toast.makeText(this, R.string.daily_lock_no_screen_lock, android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            Daily.setFaceLock(this, !lock);
+            go(Page.MAIN);
+        });
+        if (lock) {
+            int delay = Daily.faceLockDelay(this);
+            row(g, getString(R.string.daily_lock_after), getString(delay == 0 ? R.string.daily_lock_after_0
+                    : delay == 1 ? R.string.daily_lock_after_1 : R.string.daily_lock_after_5), v -> {
+                Daily.setFaceLockDelay(this, delay == 0 ? 1 : delay == 1 ? 5 : 0);
+                go(Page.MAIN);
+            });
+        }
         row(g, getString(R.string.apps_title), getString(R.string.daily_apps_detail),
                 v -> startActivity(new android.content.Intent(this, AppsActivity.class)));
         row(g, getString(R.string.daily_vendor), getString(R.string.daily_vendor_detail), v -> {

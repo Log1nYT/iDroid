@@ -15,7 +15,8 @@ import android.content.pm.PackageManager;
  */
 final class Daily {
     private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin",
-            STATUS_BAR = "status-bar", ISLAND = "island";
+            STATUS_BAR = "status-bar", ISLAND = "island",
+            FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay";
     /** The activity alias that answers Android's Home intent (AndroidManifest.xml). */
     static final String HOME_ALIAS = "dev.idroid.panel.HomeAlias";
 
@@ -62,6 +63,24 @@ final class Daily {
 
     static void setIsland(Context c, boolean on) {
         prefs(c).edit().putBoolean(ISLAND, on).apply();
+    }
+
+    /** Face unlock over iOS (FaceLock): off unless turned on. */
+    static boolean faceLock(Context c) {
+        return prefs(c).getBoolean(FACE_LOCK, false);
+    }
+
+    static void setFaceLock(Context c, boolean on) {
+        prefs(c).edit().putBoolean(FACE_LOCK, on).apply();
+    }
+
+    /** Minutes away after which face unlock asks again: 0, 1 or 5 (a screen turned off always). */
+    static int faceLockDelay(Context c) {
+        return prefs(c).getInt(FACE_LOCK_DELAY, 0);
+    }
+
+    static void setFaceLockDelay(Context c, int minutes) {
+        prefs(c).edit().putInt(FACE_LOCK_DELAY, minutes).apply();
     }
 
     private static ComponentName homeAlias(Context c) {

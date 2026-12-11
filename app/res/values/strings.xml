@@ -254,4 +254,17 @@
     <string name="island_recording">Recording video</string>
     <string name="island_charging">Charging</string>
     <string name="island_percent">%1$d%%</string>
+
+    <!-- Face unlock (FaceLock). -->
+    <string name="daily_lock">Face unlock</string>
+    <string name="daily_lock_on">On: Daily OS asks for your face or the phone\'s PIN when you come back</string>
+    <string name="daily_lock_no_screen_lock">Set a screen lock (PIN, pattern or password) in Android\'s settings first</string>
+    <string name="daily_lock_after">Lock</string>
+    <string name="daily_lock_after_0">Every time you leave, and when the screen turns off</string>
+    <string name="daily_lock_after_1">After 1 minute away, or when the screen turns off</string>
+    <string name="daily_lock_after_5">After 5 minutes away, or when the screen turns off</string>
+    <string name="lock_title">Daily OS is locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_prompt">Unlock Daily OS</string>
+    <string name="lock_prompt_detail">Use your face or the phone\'s PIN</string>
 </resources>
