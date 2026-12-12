@@ -203,6 +203,21 @@ public final class SettingsActivity extends Activity {
             Daily.setCamera60(this, !camera60);
             go(Page.MAIN);
         });
+        boolean gpuCompressed = Daily.gpuCompressed(this);
+        row(g, getString(R.string.daily_gpu_compressed), getString(gpuCompressed ? R.string.daily_gpu_compressed_on : R.string.daily_gpu_compressed_off), v -> {
+            Daily.setGpuCompressed(this, !gpuCompressed);
+            go(Page.MAIN);
+        });
+        boolean uiFirst = Daily.uiFirst(this);
+        row(g, getString(R.string.daily_ui_first), getString(uiFirst ? R.string.daily_ui_first_on : R.string.daily_ui_first_off), v -> {
+            Daily.setUiFirst(this, !uiFirst);
+            go(Page.MAIN);
+        });
+        boolean hz60 = Daily.hz60(this);
+        row(g, getString(R.string.daily_hz60), getString(hz60 ? R.string.daily_hz60_on : R.string.daily_hz60_off), v -> {
+            Daily.setHz60(this, !hz60);
+            go(Page.MAIN);
+        });
         row(g, getString(R.string.rec_title), getString(R.string.rec_title_detail),
                 v -> startActivity(new android.content.Intent(this, RecorderActivity.class)));
         boolean island = Daily.island(this);

@@ -392,6 +392,7 @@ public final class MainActivity extends Activity {
                 if (!kept) startSound.start(port + 1);
                 if (state == Kernel.State.RUNNING) {
                     NetState.start(app, new java.io.File(app.getFilesDir(), "root"));
+                    Priorities.start(app);
                     CallLink.start(app, new java.io.File(app.getFilesDir(), "root"));
                 }
             }

@@ -16,7 +16,7 @@ import android.content.pm.PackageManager;
 final class Daily {
     private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin",
             STATUS_BAR = "status-bar", ISLAND = "island", IOS_CALLS = "ios-calls", CAMERA_60 = "camera-60",
-            FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay";
+            FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay", GPU_COMPRESSED = "gpu-compressed", HZ_60 = "hz-60", UI_FIRST = "ui-first";
     /** The activity alias that answers Android's Home intent (AndroidManifest.xml). */
     static final String HOME_ALIAS = "dev.idroid.panel.HomeAlias";
 
@@ -140,5 +140,38 @@ final class Daily {
 
     static void setCamera60(Context c, boolean on) {
         prefs(c).edit().putBoolean(CAMERA_60, on).apply();
+    }
+
+    /**
+     * Turnip keeps its pictures UBWC-compressed, with TP_UBWC_FLAG_HINT set as the system
+     * drivers of recent firmware set it (docs/gpu/adreno-740-turnip.md, run E3: 71 to 101
+     * frames a second while scrolling where uncompressed gave up to 87, and less memory traffic,
+     * so less heat). On unless turned off; off where the firmware's driver differs, which shows
+     * as diamond-shaped black dots. Only Turnip's use of the GPU changes.
+     */
+    static boolean gpuCompressed(Context c) {
+        return prefs(c).getBoolean(GPU_COMPRESSED, true);
+    }
+
+    static void setGpuCompressed(Context c, boolean on) {
+        prefs(c).edit().putBoolean(GPU_COMPRESSED, on).apply();
+    }
+
+    /** iOS draws at 60 frames a second at most, for the battery and the heat: off unless turned on. */
+    static boolean hz60(Context c) {
+        return prefs(c).getBoolean(HZ_60, false);
+    }
+
+    static void setHz60(Context c, boolean on) {
+        prefs(c).edit().putBoolean(HZ_60, on).apply();
+    }
+
+    /** iOS's interface ahead of its background daemons on the phone's processors (Priorities): on unless turned off. */
+    static boolean uiFirst(Context c) {
+        return prefs(c).getBoolean(UI_FIRST, true);
+    }
+
+    static void setUiFirst(Context c, boolean on) {
+        prefs(c).edit().putBoolean(UI_FIRST, on).apply();
     }
 }

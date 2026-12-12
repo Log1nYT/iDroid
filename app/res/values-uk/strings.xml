@@ -200,6 +200,15 @@
     <string name="daily_camera60">Камера iOS: 60 к/с і ширококутна</string>
     <string name="daily_camera60_on">Відео 1080p 60 к/с і об\'єктив 0,5× у самій Камері iOS (експериментально, після наступного запуску iOS)</string>
     <string name="daily_camera60_off">Вимкнено: Камера iOS знімає 720p 30 к/с основним об\'єктивом</string>
+    <string name="daily_gpu_compressed">Плавніша графіка (Snapdragon 8 Gen 2)</string>
+    <string name="daily_gpu_compressed_on">Увімкнено: GPU стискає кадри, тож їх більше, а нагріву менше. Вимкни, якщо під час гортання з\'являються чорні крапки (після наступного запуску iOS)</string>
+    <string name="daily_gpu_compressed_off">Вимкнено: кадри без стиснення, як в офіційному застосунку</string>
+    <string name="daily_ui_first">Інтерфейс iOS понад усе</string>
+    <string name="daily_ui_first_on">Увімкнено: малювання екрана й головний екран мають перевагу над фоновими службами iOS (аналіз фото, індексування), тож менше підлагувань і нагріву</string>
+    <string name="daily_ui_first_off">Вимкнено: усі процеси iOS мають однакову вагу</string>
+    <string name="daily_hz60">Економія батареї: 60 Гц</string>
+    <string name="daily_hz60_on">Увімкнено: iOS малює не більше 60 кадрів на секунду, менше гріється й довше тримає заряд (після наступного запуску iOS)</string>
+    <string name="daily_hz60_off">Вимкнено: iOS малює з найвищою частотою екрана</string>
     <string name="daily_ios_calls">Дзвінки на екрані iOS</string>
     <string name="daily_ios_calls_on">Власний екран дзвінка iOS, Недавні й Контакти (експериментально, після наступного запуску iOS)</string>
     <string name="daily_ios_calls_off">Вимкнено: дзвінки на екрані дзвінка Daily OS</string>

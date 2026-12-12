@@ -210,6 +210,15 @@
     <string name="daily_camera60">iOS camera: 60 fps and ultra-wide</string>
     <string name="daily_camera60_on">1080p 60 fps video and the 0.5× lens in iOS\'s own Camera (experimental, after the next start of iOS)</string>
     <string name="daily_camera60_off">Off: iOS\'s Camera films at 720p 30 fps with the main lens</string>
+    <string name="daily_gpu_compressed">Smoother graphics (Snapdragon 8 Gen 2)</string>
+    <string name="daily_gpu_compressed_on">On: the GPU keeps its pictures compressed, for more frames and less heat. Turn it off if black dots show while scrolling (after the next start of iOS)</string>
+    <string name="daily_gpu_compressed_off">Off: pictures uncompressed, as the official app does</string>
+    <string name="daily_ui_first">iOS interface first</string>
+    <string name="daily_ui_first_on">On: the screen\'s drawing and the Home Screen run ahead of iOS\'s background services (photo analysis, indexing), for fewer stutters and less heat</string>
+    <string name="daily_ui_first_off">Off: every iOS process weighs the same</string>
+    <string name="daily_hz60">Battery saver: 60 Hz</string>
+    <string name="daily_hz60_on">On: iOS draws at 60 frames a second at most, for less heat and longer battery (after the next start of iOS)</string>
+    <string name="daily_hz60_off">Off: iOS draws at the screen\'s fastest rate</string>
     <string name="daily_ios_calls">Calls on the iOS screen</string>
     <string name="daily_ios_calls_on">iOS\'s own call screen, Recents and Contacts (experimental, after the next start of iOS)</string>
     <string name="daily_ios_calls_off">Off: calls show on the Daily OS call screen</string>

@@ -604,7 +604,8 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
      * and the layer of the GPU's pictures for that rate. What the system gives is its to say.
      */
     @Override
-    public void onRefreshRate(int hz) {
+    public void onRefreshRate(int asked) {
+        final int hz = asked > 60 && Daily.hz60(getContext()) ? 60 : asked;  // the battery's choice (Daily)
         requestedHz = hz;
         DisplayLink.frameRate(this, hz);
         post(() -> {
@@ -894,6 +895,9 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             }
             return true;
         }
+        // Each move as it comes, not batched to the next frame: up to a frame less from finger
+        // to iOS (the touch panel samples faster than the screen refreshes).
+        if (action == MotionEvent.ACTION_DOWN) requestUnbufferedDispatch(e);
         switch (action) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN: {

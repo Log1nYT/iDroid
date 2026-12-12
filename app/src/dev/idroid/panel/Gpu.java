@@ -195,7 +195,11 @@ final class Gpu {
     private static List<String> driver(Context c, boolean turnip) {
         List<String> o = new ArrayList<>();
         if (!turnip) return o;
-        Collections.addAll(o, "--env", "TU_DEBUG=noubwc", "--driver", c.getApplicationInfo().nativeLibraryDir);
+        if (Daily.gpuCompressed(c))
+            Collections.addAll(o, "--env", "TU_DEBUG=", "--env", "FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1");
+        else
+            Collections.addAll(o, "--env", "TU_DEBUG=noubwc");
+        Collections.addAll(o, "--driver", c.getApplicationInfo().nativeLibraryDir);
         return o;
     }
 
@@ -327,7 +331,7 @@ final class Gpu {
         float fastest = 0;
         Display d = c.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
         if (d != null) for (Display.Mode m : d.getSupportedModes()) fastest = Math.max(fastest, m.getRefreshRate());
-        if (Math.round(fastest) > 60) Collections.addAll(o, "--refresh", String.valueOf(Math.round(fastest)));
+        if (Math.round(fastest) > 60 && !Daily.hz60(c)) Collections.addAll(o, "--refresh", String.valueOf(Math.round(fastest)));
         return o;
     }
 
