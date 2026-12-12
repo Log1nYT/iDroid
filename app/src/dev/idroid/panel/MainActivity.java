@@ -113,6 +113,7 @@ public final class MainActivity extends Activity {
      * service (IosService) is what keeps iOS alive in the background: asked for once.
      */
     private void askForNotifications() {
+        if (askForPhoneState()) return;  // one question at a time; notifications at the next start
         if (Build.VERSION.SDK_INT < 33 || !Daily.background(this)) return;
         if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
             return;
@@ -120,6 +121,22 @@ public final class MainActivity extends Activity {
         if (p.getBoolean("asked-notifications", false)) return;
         p.edit().putBoolean("asked-notifications", true).apply();
         requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 72);
+    }
+
+    /** The mobile network's badge (LTE, 5G) and a connected headset for iOS's status bar: asked once. */
+    private boolean askForPhoneState() {
+        if (!Daily.statusBar(this)) return false;
+        android.content.SharedPreferences p = getSharedPreferences("daily", MODE_PRIVATE);
+        if (p.getBoolean("asked-phone-state", false)) return false;
+        java.util.List<String> want = new java.util.ArrayList<>();
+        if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            want.add(android.Manifest.permission.READ_PHONE_STATE);
+        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            want.add("android.permission.BLUETOOTH_CONNECT");
+        if (want.isEmpty()) return false;
+        p.edit().putBoolean("asked-phone-state", true).apply();
+        requestPermissions(want.toArray(new String[0]), 73);
+        return true;
     }
 
     /** A completed back with no left-edge gesture takes iOS Home, or leaves an empty panel. */
@@ -365,6 +382,7 @@ public final class MainActivity extends Activity {
                 // that iOS goes on being heard with the app in the background; else this one's.
                 boolean kept = state == Kernel.State.RUNNING && Daily.background(app) && IosService.start(app, port);
                 if (!kept) startSound.start(port + 1);
+                if (state == Kernel.State.RUNNING) NetState.start(app, new java.io.File(app.getFilesDir(), "root"));
             }
             if (homeReady != null) homeReady.start();  // after the boot: a new one has removed what the last said
             if (state == Kernel.State.FAILED)

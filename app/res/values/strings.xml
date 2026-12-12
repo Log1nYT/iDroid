@@ -205,4 +205,6 @@
     <string name="daily_vendor_detail">Allow auto-start and No restrictions for battery, so Android does not stop iOS</string>
 
     <string name="apps_pinned">iOS is pinned to the screen: unpin it first (swipe up and hold, or hold Back and Recents)</string>
+    <string name="daily_status_bar">Status bar from Android</string>
+    <string name="daily_status_bar_on">Wi‑Fi, mobile network and Bluetooth in iOS\'s own status bar</string>
 </resources>

@@ -14,7 +14,7 @@ import android.content.pm.PackageManager;
  * gesture and button bring iOS's Home Screen instead of Android's launcher.
  */
 final class Daily {
-    private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin";
+    private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin", STATUS_BAR = "status-bar";
     /** The activity alias that answers Android's Home intent (AndroidManifest.xml). */
     static final String HOME_ALIAS = "dev.idroid.panel.HomeAlias";
 
@@ -76,5 +76,14 @@ final class Daily {
                 .addCategory(android.content.Intent.CATEGORY_HOME);
         android.content.pm.ResolveInfo r = c.getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
         return r != null && r.activityInfo != null && c.getPackageName().equals(r.activityInfo.packageName);
+    }
+
+    /** iOS's status bar shows Android's Wi-Fi, mobile network and Bluetooth (guest/statusd). On unless turned off. */
+    static boolean statusBar(Context c) {
+        return prefs(c).getBoolean(STATUS_BAR, true);
+    }
+
+    static void setStatusBar(Context c, boolean on) {
+        prefs(c).edit().putBoolean(STATUS_BAR, on).apply();
     }
 }

@@ -195,4 +195,6 @@
     <string name="daily_vendor">Автозапуск і батарея (Xiaomi та інші)</string>
     <string name="daily_vendor_detail">Дозвольте автозапуск і «Без обмежень» для батареї, щоб Android не зупиняв iOS</string>
     <string name="apps_pinned">iOS закріплено на екрані: спершу відкріпіть (проведіть угору й затримайте або затисніть «Назад» і «Останні»)</string>
+    <string name="daily_status_bar">Рядок стану з Android</string>
+    <string name="daily_status_bar_on">Wi‑Fi, мобільна мережа й Bluetooth у рядку стану самої iOS</string>
 </resources>

@@ -188,6 +188,11 @@ public final class SettingsActivity extends Activity {
             Daily.setPinned(this, !pin);
             go(Page.MAIN);
         });
+        boolean bar = Daily.statusBar(this);
+        row(g, getString(R.string.daily_status_bar), getString(bar ? R.string.daily_status_bar_on : R.string.daily_off), v -> {
+            Daily.setStatusBar(this, !bar);
+            go(Page.MAIN);
+        });
         row(g, getString(R.string.apps_title), getString(R.string.daily_apps_detail),
                 v -> startActivity(new android.content.Intent(this, AppsActivity.class)));
         row(g, getString(R.string.daily_vendor), getString(R.string.daily_vendor_detail), v -> {

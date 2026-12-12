@@ -40,6 +40,7 @@ final class GuestFiles {
         copy(c, "assets/audio/iDroidAudio.driver/", new File(root, "Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"));
         copy(c, "assets/daemons/", new File(root, "usr/libexec"));
         daemonJobs(c, root);
+        statusBar(c, root);
         shallowFramebuffer(root);
         timeZone(root);
         registry(c, root);
@@ -236,6 +237,50 @@ final class GuestFiles {
     private static byte[] readAll(File f) throws IOException {
         try (InputStream in = new FileInputStream(f)) {
             return readAll(in);
+        }
+    }
+
+    private static final String STATUSD_JOB = "/System/Library/LaunchDaemons/dev.idroid.statusd.plist";
+
+    /**
+     * The status bar daemon's launchd job (guest/statusd), after fwprep's own jobs: in the job
+     * cache where its binary is and the setting is on, out of it otherwise. Run before every
+     * boot, so that it holds over a firmware install that replaces the cache.
+     */
+    @SuppressWarnings("unchecked")
+    static void statusBar(Context c, File root) {
+        File cache = new File(root, "System/Library/xpc/launchd.plist");
+        if (!cache.isFile()) return;
+        boolean want = Daily.statusBar(c) && new File(root, "usr/libexec/idroid-statusd").isFile();
+        try {
+            Object doc = Bplist.read(readAll(cache));
+            if (!(doc instanceof java.util.Map)) return;
+            Object lds = ((java.util.Map<String, Object>) doc).get("LaunchDaemons");
+            if (!(lds instanceof java.util.Map)) return;
+            java.util.Map<String, Object> jobs = (java.util.Map<String, Object>) lds;
+            if (!want) {
+                if (jobs.remove(STATUSD_JOB) == null) return;
+            } else {
+                java.util.Map<String, Object> job = new java.util.LinkedHashMap<>();
+                job.put("Label", "dev.idroid.statusd");
+                job.put("ProgramArguments", new java.util.ArrayList<Object>(Arrays.asList("/usr/libexec/idroid-statusd")));
+                job.put("UserName", "mobile");
+                job.put("RunAtLoad", Boolean.TRUE);
+                java.util.Map<String, Object> keep = new java.util.LinkedHashMap<>();
+                keep.put("SuccessfulExit", Boolean.FALSE);  // an exit of 0 (no overrides in this firmware) is final
+                job.put("KeepAlive", keep);
+                job.put("ProcessType", "Background");
+                if (job.equals(jobs.get(STATUSD_JOB))) return;
+                jobs.put(STATUSD_JOB, job);
+            }
+            File fresh = new File(cache.getPath() + ".new");
+            try (OutputStream out = new FileOutputStream(fresh)) {
+                out.write(Bplist.write(doc));
+            }
+            fresh.setReadable(true, false);
+            if (!fresh.renameTo(cache)) throw new IOException("cannot put " + cache + " in place");
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "cannot register the status bar daemon", e);
         }
     }
 }
