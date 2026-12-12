@@ -15,7 +15,7 @@ import android.content.pm.PackageManager;
  */
 final class Daily {
     private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin",
-            STATUS_BAR = "status-bar", ISLAND = "island",
+            STATUS_BAR = "status-bar", ISLAND = "island", IOS_CALLS = "ios-calls",
             FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay";
     /** The activity alias that answers Android's Home intent (AndroidManifest.xml). */
     static final String HOME_ALIAS = "dev.idroid.panel.HomeAlias";
@@ -114,5 +114,18 @@ final class Daily {
 
     static void setStatusBar(Context c, boolean on) {
         prefs(c).edit().putBoolean(STATUS_BAR, on).apply();
+    }
+
+    /**
+     * Android's calls in iOS's own call screen (guest/calls, CallLink), with iOS's call service
+     * back on. Off unless turned on: it is not tried on a phone yet, and Android's call screen
+     * stays the way in for any call iOS does not show.
+     */
+    static boolean iosCalls(Context c) {
+        return prefs(c).getBoolean(IOS_CALLS, false);
+    }
+
+    static void setIosCalls(Context c, boolean on) {
+        prefs(c).edit().putBoolean(IOS_CALLS, on).apply();
     }
 }

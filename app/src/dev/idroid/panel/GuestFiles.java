@@ -240,47 +240,147 @@ final class GuestFiles {
         }
     }
 
-    private static final String STATUSD_JOB = "/System/Library/LaunchDaemons/dev.idroid.statusd.plist";
+    private static final String STATUSD_JOB = "/System/Library/LaunchDaemons/dev.idroid.statusd.plist",
+            CALLS_JOB = "/System/Library/LaunchDaemons/dev.idroid.calls.plist",
+            CALLSERVICESD = "com.apple.telephonyutilities.callservicesd";
 
     /**
-     * The status bar daemon's launchd job (guest/statusd), after fwprep's own jobs: in the job
-     * cache where its binary is and the setting is on, out of it otherwise. Run before every
-     * boot, so that it holds over a firmware install that replaces the cache.
+     * This project's optional launchd jobs, after fwprep's own: the status bar daemon
+     * (guest/statusd) and the calls' bridge (guest/calls) with iOS's own call service
+     * (callservicesd, which fwprep turns off and the bridge needs). Each is in the job cache
+     * where its binary is and its setting is on, out of it otherwise. Run before every boot,
+     * after `fwprep job`, so that it holds over a firmware install that replaces the cache and
+     * over fwprep's own lists.
      */
     @SuppressWarnings("unchecked")
     static void statusBar(Context c, File root) {
         File cache = new File(root, "System/Library/xpc/launchd.plist");
         if (!cache.isFile()) return;
-        boolean want = Daily.statusBar(c) && new File(root, "usr/libexec/idroid-statusd").isFile();
+        boolean bar = Daily.statusBar(c) && new File(root, "usr/libexec/idroid-statusd").isFile();
+        boolean calls = Daily.iosCalls(c) && new File(root, "usr/libexec/idroid-calls").isFile();
         try {
             Object doc = Bplist.read(readAll(cache));
             if (!(doc instanceof java.util.Map)) return;
-            Object lds = ((java.util.Map<String, Object>) doc).get("LaunchDaemons");
+            java.util.Map<String, Object> top = (java.util.Map<String, Object>) doc;
+            Object lds = top.get("LaunchDaemons");
             if (!(lds instanceof java.util.Map)) return;
             java.util.Map<String, Object> jobs = (java.util.Map<String, Object>) lds;
-            if (!want) {
-                if (jobs.remove(STATUSD_JOB) == null) return;
-            } else {
-                java.util.Map<String, Object> job = new java.util.LinkedHashMap<>();
-                job.put("Label", "dev.idroid.statusd");
-                job.put("ProgramArguments", new java.util.ArrayList<Object>(Arrays.asList("/usr/libexec/idroid-statusd")));
-                job.put("UserName", "mobile");
-                job.put("RunAtLoad", Boolean.TRUE);
-                java.util.Map<String, Object> keep = new java.util.LinkedHashMap<>();
-                keep.put("SuccessfulExit", Boolean.FALSE);  // an exit of 0 (no overrides in this firmware) is final
-                job.put("KeepAlive", keep);
-                job.put("ProcessType", "Background");
-                if (job.equals(jobs.get(STATUSD_JOB))) return;
-                jobs.put(STATUSD_JOB, job);
+            boolean changed = put(jobs, STATUSD_JOB, bar ? job("dev.idroid.statusd", "/usr/libexec/idroid-statusd") : null);
+            changed |= put(jobs, CALLS_JOB, calls ? job("dev.idroid.calls", "/usr/libexec/idroid-calls") : null);
+            changed |= callService(top, new File(cache.getPath() + ".orig"), calls);
+            if (changed) {
+                File fresh = new File(cache.getPath() + ".new");
+                try (OutputStream out = new FileOutputStream(fresh)) {
+                    out.write(Bplist.write(doc));
+                }
+                fresh.setReadable(true, false);
+                if (!fresh.renameTo(cache)) throw new IOException("cannot put " + cache + " in place");
             }
-            File fresh = new File(cache.getPath() + ".new");
-            try (OutputStream out = new FileOutputStream(fresh)) {
-                out.write(Bplist.write(doc));
-            }
-            fresh.setReadable(true, false);
-            if (!fresh.renameTo(cache)) throw new IOException("cannot put " + cache + " in place");
+            if (calls) enableCallService(root);
         } catch (IOException | RuntimeException e) {
-            Log.w(TAG, "cannot register the status bar daemon", e);
+            Log.w(TAG, "cannot register iDroid's optional daemons", e);
         }
+        if (calls) installCallsApp(c, root);
+    }
+
+    /** A daemon of this project's: run as mobile, again only after a failure (an exit of 0 is final). */
+    private static java.util.Map<String, Object> job(String label, String program) {
+        java.util.Map<String, Object> job = new java.util.LinkedHashMap<>();
+        job.put("Label", label);
+        job.put("ProgramArguments", new java.util.ArrayList<Object>(Arrays.asList(program)));
+        job.put("UserName", "mobile");
+        job.put("RunAtLoad", Boolean.TRUE);
+        java.util.Map<String, Object> keep = new java.util.LinkedHashMap<>();
+        keep.put("SuccessfulExit", Boolean.FALSE);
+        job.put("KeepAlive", keep);
+        job.put("ProcessType", "Background");
+        return job;
+    }
+
+    /** `job` (null: none) at `key`; whether that changed anything. */
+    private static boolean put(java.util.Map<String, Object> jobs, String key, Object job) {
+        if (job == null) return jobs.remove(key) != null;
+        if (job.equals(jobs.get(key))) return false;
+        jobs.put(key, job);
+        return true;
+    }
+
+    /**
+     * callservicesd's job, as the firmware's own cache has it (launchd.plist.orig, which
+     * fwprep keeps), in the live cache while the calls' bridge is on; out of it otherwise.
+     */
+    @SuppressWarnings("unchecked")
+    private static boolean callService(java.util.Map<String, Object> top, File orig, boolean on) throws IOException {
+        boolean changed = false;
+        if (!on) {
+            for (Object group : top.values())
+                if (group instanceof java.util.Map)
+                    for (java.util.Iterator<Object> it = ((java.util.Map<String, Object>) group).values().iterator(); it.hasNext(); ) {
+                        Object j = it.next();
+                        if (j instanceof java.util.Map && CALLSERVICESD.equals(((java.util.Map<?, ?>) j).get("Label"))) {
+                            it.remove();
+                            changed = true;
+                        }
+                    }
+            return changed;
+        }
+        if (!orig.isFile()) return false;
+        Object o = Bplist.read(readAll(orig));
+        if (!(o instanceof java.util.Map)) return false;
+        for (java.util.Map.Entry<String, Object> g : ((java.util.Map<String, Object>) o).entrySet()) {
+            if (!(g.getValue() instanceof java.util.Map)) continue;
+            for (java.util.Map.Entry<String, Object> j : ((java.util.Map<String, Object>) g.getValue()).entrySet()) {
+                if (!(j.getValue() instanceof java.util.Map) || !CALLSERVICESD.equals(((java.util.Map<?, ?>) j.getValue()).get("Label"))) continue;
+                Object live = top.get(g.getKey());
+                if (!(live instanceof java.util.Map)) {
+                    live = new java.util.LinkedHashMap<String, Object>();
+                    top.put(g.getKey(), live);
+                }
+                changed |= put((java.util.Map<String, Object>) live, j.getKey(), j.getValue());
+            }
+        }
+        if (!changed && !(top.get("LaunchDaemons") instanceof java.util.Map))
+            Log.w(TAG, "the firmware's job cache has no " + CALLSERVICESD);
+        return changed;
+    }
+
+    /** callservicesd out of launchd's list of disabled jobs (fwprep puts it there at every boot). */
+    private static void enableCallService(File root) throws IOException {
+        File f = new File(root, "private/var/db/com.apple.xpc.launchd/disabled.plist");
+        if (!f.isFile()) return;
+        String xml = new String(readAll(f), java.nio.charset.StandardCharsets.UTF_8);
+        String out = xml.replaceAll("\\s*<key>" + java.util.regex.Pattern.quote(CALLSERVICESD) + "</key>\\s*<(true|false)/>", "");
+        if (out.equals(xml)) return;
+        File fresh = new File(f.getPath() + ".new");
+        try (OutputStream o = new FileOutputStream(fresh)) {
+            o.write(out.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        fresh.setReadable(true, false);
+        if (!fresh.renameTo(f)) throw new IOException("cannot put " + f + " in place");
+    }
+
+    /**
+     * DailyCalls.app (guest/calls/app.m), the hidden app the bridge is signed as and that iOS's
+     * Recents and Contacts open to call: through the installer daemon's inbox (Installer), once
+     * for each build of the package.
+     */
+    @SuppressWarnings("deprecation")
+    private static void installCallsApp(Context c, File root) {
+        long build;
+        try {
+            build = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;  // API 26: no getLongVersionCode
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return;
+        }
+        android.content.SharedPreferences p = c.getSharedPreferences("daily", Context.MODE_PRIVATE);
+        if (p.getLong("calls-app-build", -1) == build) return;
+        File inbox = new File(root, "private/var/mobile/Media/iDroidInbox");
+        File part = new File(inbox, "dailycalls-" + build + ".part");
+        if (copy(c, "assets/calls/", new File(part, "Payload")) == 0) return;
+        if (!part.renameTo(new File(inbox, "dailycalls-" + build))) {
+            Log.w(TAG, "cannot hand DailyCalls.app to the installer");
+            return;
+        }
+        p.edit().putLong("calls-app-build", build).apply();
     }
 }

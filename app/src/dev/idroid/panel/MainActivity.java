@@ -390,7 +390,10 @@ public final class MainActivity extends Activity {
                 // that iOS goes on being heard with the app in the background; else this one's.
                 boolean kept = state == Kernel.State.RUNNING && Daily.background(app) && IosService.start(app, port);
                 if (!kept) startSound.start(port + 1);
-                if (state == Kernel.State.RUNNING) NetState.start(app, new java.io.File(app.getFilesDir(), "root"));
+                if (state == Kernel.State.RUNNING) {
+                    NetState.start(app, new java.io.File(app.getFilesDir(), "root"));
+                    CallLink.start(app, new java.io.File(app.getFilesDir(), "root"));
+                }
             }
             if (homeReady != null) homeReady.start();  // after the boot: a new one has removed what the last said
             if (state == Kernel.State.FAILED)

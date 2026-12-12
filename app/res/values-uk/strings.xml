@@ -197,6 +197,9 @@
     <string name="apps_pinned">iOS закріплено на екрані: спершу відкріпіть (проведіть угору й затримайте або затисніть «Назад» і «Останні»)</string>
     <string name="daily_status_bar">Рядок стану з Android</string>
     <string name="daily_status_bar_on">Wi‑Fi, мобільна мережа й Bluetooth у рядку стану самої iOS</string>
+    <string name="daily_ios_calls">Дзвінки на екрані iOS</string>
+    <string name="daily_ios_calls_on">Власний екран дзвінка iOS, Недавні й Контакти (експериментально, після наступного запуску iOS)</string>
+    <string name="daily_ios_calls_off">Вимкнено: дзвінки на екрані дзвінка Daily OS</string>
 
     <!-- Дзвінки через телефонію Android (DialerActivity, CallActivity, CallService). -->
     <string name="call_channel_incoming">Вхідні дзвінки</string>

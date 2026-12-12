@@ -46,7 +46,10 @@ public final class CallService extends InCallService {
     private Vibrator vibrator;
 
     private final Call.Callback callback = new Call.Callback() {
-        @Override public void onStateChanged(Call call, int state) { changed(); }
+        @Override public void onStateChanged(Call call, int state) {
+            CallLink.changed(call);
+            changed();
+        }
         @Override public void onDetailsChanged(Call call, Call.Details details) { changed(); }
     };
 
@@ -77,19 +80,24 @@ public final class CallService extends InCallService {
     public void onCallAdded(Call call) {
         calls.add(call);
         call.registerCallback(callback);
+        CallLink.added(call);
         changed();
-        showScreen();
+        // While iOS's call screen can show it (CallLink), Android's opens only if iOS does not.
+        if (!CallLink.connected()) showScreen();
+        else new android.os.Handler(getMainLooper()).postDelayed(() -> showScreenFor(call), CallLink.SHOWN_WAIT_MS);
     }
 
     @Override
     public void onCallRemoved(Call call) {
         call.unregisterCallback(callback);
         calls.remove(call);
+        CallLink.removed(call);
         changed();
     }
 
     @Override
     public void onCallAudioStateChanged(CallAudioState state) {
+        CallLink.route(state);
         if (listener != null) listener.run();
     }
 
@@ -102,6 +110,11 @@ public final class CallService extends InCallService {
         try {
             startActivity(new Intent(this, CallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException ignored) { }
+    }
+
+    /** Android's call screen for a call still going that iOS's screen does not show. */
+    static void showScreenFor(Call call) {
+        if (instance != null && calls.contains(call) && !CallLink.shown(call)) instance.showScreen();
     }
 
     /** The call the screen and the notification are about: a ringing one first, a held one last. */

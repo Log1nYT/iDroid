@@ -193,6 +193,11 @@ public final class SettingsActivity extends Activity {
             Daily.setStatusBar(this, !bar);
             go(Page.MAIN);
         });
+        boolean iosCalls = Daily.iosCalls(this);
+        row(g, getString(R.string.daily_ios_calls), getString(iosCalls ? R.string.daily_ios_calls_on : R.string.daily_ios_calls_off), v -> {
+            Daily.setIosCalls(this, !iosCalls);
+            go(Page.MAIN);
+        });
         boolean island = Daily.island(this);
         row(g, getString(R.string.daily_island), getString(island ? R.string.daily_island_on : R.string.daily_off), v -> {
             Daily.setIsland(this, !island);
