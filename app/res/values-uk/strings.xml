@@ -258,4 +258,20 @@
     <string name="lock_unlock">Розблокувати</string>
     <string name="lock_prompt">Розблокуйте Daily OS</string>
     <string name="lock_prompt_detail">Обличчям або PIN-кодом телефона</string>
+    <!-- The 4K 60 video recorder (RecorderActivity). -->
+    <string name="rec_title">Відео 4K 60</string>
+    <string name="rec_title_detail">Запис камерою телефона до 4K і 60 кадрів на секунду, у галерею</string>
+    <string name="rec_4k">4K</string>
+    <string name="rec_hd">HD</string>
+    <string name="rec_fps">%1$d к/с</string>
+    <string name="rec_start">Почати запис</string>
+    <string name="rec_stop">Зупинити запис</string>
+    <string name="rec_need_camera">Дозвольте камеру й мікрофон, щоб записувати</string>
+    <string name="rec_no_camera">Немає задньої камери, що записує відео</string>
+    <string name="rec_failed">Запис не вдався: %1$s</string>
+    <string name="rec_fallback">Телефон не впорався: записую в %1$s</string>
+    <string name="rec_camera_lost">Камеру забрала інша програма</string>
+    <string name="rec_no_sound">Без звуку: мікрофон не дозволено</string>
+    <string name="rec_saved">Збережено в галерею, Daily OS</string>
+    <string name="rec_saved_file">Збережено: %1$s</string>
 </resources>

@@ -70,6 +70,29 @@ final class CameraLink implements Closeable {
     /** The preview's frame rate, steady where the camera allows it (fpsRange). */
     private android.util.Range<Integer> fps;
 
+    /** The link while it listens, for yieldCamera. */
+    private static volatile CameraLink instance;
+
+    /**
+     * The camera back from iOS, for the app's own recorder (RecorderActivity): iOS's client is
+     * let go as when it goes itself, and iOS opens the camera again when it next asks.
+     */
+    static void yieldCamera() {
+        CameraLink link = instance;
+        if (link == null) return;
+        Client peer;
+        synchronized (link) {
+            peer = link.current;
+            link.current = null;
+        }
+        if (peer == null) return;
+        disconnect(peer.socket);
+        java.util.concurrent.CountDownLatch released = new java.util.concurrent.CountDownLatch(1);
+        if (link.handler.post(() -> { try { link.releaseCamera(); } finally { released.countDown(); } })) {
+            try { released.await(2, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+    }
+
     CameraLink(Activity activity) throws IOException {
         this.activity = activity;
         path = new File(activity.getFilesDir(), "camera.sock");
@@ -82,6 +105,7 @@ final class CameraLink implements Closeable {
         socketThread.start();
         sender = new Handler(socketThread.getLooper());
         new Thread(this::serve, "camera-link").start();
+        instance = this;
     }
 
     private void serve() {
@@ -535,6 +559,7 @@ final class CameraLink implements Closeable {
         Client peer;
         synchronized (this) {
             closed = true;
+            if (instance == this) instance = null;
             peer = current;
             current = null;
         }

@@ -270,4 +270,20 @@
     <string name="lock_unlock">Unlock</string>
     <string name="lock_prompt">Unlock Daily OS</string>
     <string name="lock_prompt_detail">Use your face or the phone\'s PIN</string>
+    <!-- The 4K 60 video recorder (RecorderActivity). -->
+    <string name="rec_title">4K 60 video</string>
+    <string name="rec_title_detail">Record with the phone\'s camera at up to 4K and 60 frames a second, into the gallery</string>
+    <string name="rec_4k">4K</string>
+    <string name="rec_hd">HD</string>
+    <string name="rec_fps">%1$d fps</string>
+    <string name="rec_start">Start recording</string>
+    <string name="rec_stop">Stop recording</string>
+    <string name="rec_need_camera">Allow the camera and microphone to record</string>
+    <string name="rec_no_camera">No rear camera that records video</string>
+    <string name="rec_failed">Recording failed: %1$s</string>
+    <string name="rec_fallback">That was too much for the phone: recording at %1$s</string>
+    <string name="rec_camera_lost">The camera was taken by another app</string>
+    <string name="rec_no_sound">Without sound: the microphone is not allowed</string>
+    <string name="rec_saved">Saved in the gallery, Daily OS</string>
+    <string name="rec_saved_file">Saved: %1$s</string>
 </resources>

@@ -198,6 +198,8 @@ public final class SettingsActivity extends Activity {
             Daily.setIosCalls(this, !iosCalls);
             go(Page.MAIN);
         });
+        row(g, getString(R.string.rec_title), getString(R.string.rec_title_detail),
+                v -> startActivity(new android.content.Intent(this, RecorderActivity.class)));
         boolean island = Daily.island(this);
         row(g, getString(R.string.daily_island), getString(island ? R.string.daily_island_on : R.string.daily_off), v -> {
             Daily.setIsland(this, !island);
