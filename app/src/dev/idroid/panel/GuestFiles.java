@@ -48,8 +48,16 @@ final class GuestFiles {
     }
 
     private static void camera(Context c, File root) {
-        File staging = new File(c.getFilesDir(), "camera-provider");
-        if (copy(c, "assets/camera/", staging) == 0) return;
+        // With "iOS camera at 60 fps" on (Daily.camera60), Daily OS's own provider, built on
+        // Linux (scripts/build-camera-linux.sh), and its additions to the profile (CameraProfile).
+        boolean daily = Daily.camera60(c);
+        File staging = new File(c.getFilesDir(), daily ? "camera-provider-daily" : "camera-provider");
+        if (copy(c, daily ? "assets/camera-daily/" : "assets/camera/", staging) == 0) {
+            if (!daily) return;
+            daily = false;
+            staging = new File(c.getFilesDir(), "camera-provider");
+            if (copy(c, "assets/camera/", staging) == 0) return;
+        }
         try {
             org.json.JSONObject lenses = CameraLink.capabilities(c);
             File inventory = new File(c.getFilesDir(), "camera-capabilities.json");
@@ -72,6 +80,7 @@ final class GuestFiles {
                 p.destroyForcibly();
                 Log.w(TAG, "Camera preparation timed out");
             } else if (p.exitValue() != 0) Log.w(TAG, "Camera preparation failed (files/fwprep-camera.log)");
+            else if (daily) CameraProfile.daily(root, CameraLink.ultraWide(c) != null);
         } catch (IOException | android.hardware.camera2.CameraAccessException | org.json.JSONException | SecurityException e) {
             Log.w(TAG, "Cannot prepare camera", e);
         } catch (InterruptedException e) {

@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * Binary property lists ("bplist00"), as far as the app changes one: launchd's job cache
- * (GuestFiles.statusBar). Dictionaries are LinkedHashMaps with String keys, arrays Lists,
+ * (GuestFiles.statusBar) and iOS's camera profile (CameraProfile). Dictionaries are LinkedHashMaps with String keys, arrays Lists,
  * strings Strings, booleans Booleans; every other value (numbers, data, dates, UIDs) is kept
  * as its own bytes and written back as it was. Sets, and dictionaries with keys other than
  * strings, are refused (IllegalArgumentException).
@@ -28,6 +28,27 @@ final class Bplist {
         Raw(byte[] bytes) { this.bytes = bytes; }
         @Override public boolean equals(Object o) { return o instanceof Raw && Arrays.equals(bytes, ((Raw) o).bytes); }
         @Override public int hashCode() { return Arrays.hashCode(bytes); }
+    }
+
+    /** An integer as a plist keeps it (CameraProfile). */
+    static Raw integer(long v) {
+        int bytes = v >= 0 && v < 0x100 ? 1 : v >= 0 && v < 0x10000 ? 2 : v >= 0 && v < 0x100000000L ? 4 : 8;
+        byte[] b = new byte[1 + bytes];
+        b[0] = (byte) (0x10 | Integer.numberOfTrailingZeros(bytes));
+        for (int i = 0; i < bytes; i++) b[bytes - i] = (byte) (v >>> (8 * i));
+        return new Raw(b);
+    }
+
+    /** An integer's value (a real's, cut to a whole number), or `otherwise`. */
+    static long longValue(Object o, long otherwise) {
+        if (!(o instanceof Raw)) return otherwise;
+        byte[] b = ((Raw) o).bytes;
+        int type = (b[0] & 0xff) >> 4, n = 1 << (b[0] & 0xf);
+        if (b.length != 1 + n) return otherwise;
+        if (type == 1) return be(b, 1, n);
+        if (type == 2 && n == 8) return (long) Double.longBitsToDouble(be(b, 1, 8));
+        if (type == 2 && n == 4) return (long) Float.intBitsToFloat((int) be(b, 1, 4));
+        return otherwise;
     }
 
     // ---- reading ----

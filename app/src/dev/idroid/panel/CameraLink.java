@@ -48,10 +48,31 @@ final class CameraLink implements Closeable {
     private static final class Client {
         final LocalSocket socket;
         final boolean front;
+        /**
+         * What Daily OS's provider asked for at the start (tag 2, readWant): the lens (0 the
+         * main one, 1 the ultra-wide), the frame rate, and its primary output's size; zero
+         * where it asked nothing (the iDroid provider, which never does).
+         */
+        volatile int lens, wantFps, wantWidth, wantHeight;
         Client(LocalSocket socket, boolean front) {
             this.socket = socket;
             this.front = front;
         }
+    }
+
+    /** Tag 2's six bytes: lens, frame rate, width and height (little-endian u16s). */
+    private static boolean readWant(java.io.InputStream in, Client client) throws IOException {
+        byte[] b = new byte[6];
+        for (int got = 0; got < 6; ) {
+            int n = in.read(b, got, 6 - got);
+            if (n < 0) return false;
+            got += n;
+        }
+        client.lens = b[0] & 0xff;
+        client.wantFps = Math.min(120, b[1] & 0xff);
+        client.wantWidth = (b[2] & 0xff) | (b[3] & 0xff) << 8;
+        client.wantHeight = (b[4] & 0xff) | (b[5] & 0xff) << 8;
+        return true;
     }
 
     private final File path;
@@ -69,6 +90,8 @@ final class CameraLink implements Closeable {
     private int copyRotation;
     /** The preview's frame rate, steady where the camera allows it (fpsRange). */
     private android.util.Range<Integer> fps;
+    /** The zoom Daily OS's provider's ultra-wide stream is filled at (ultraWide), else null. */
+    private Float zoom;
 
     /** The link while it listens, for yieldCamera. */
     private static volatile CameraLink instance;
@@ -132,6 +155,21 @@ final class CameraLink implements Closeable {
             if (mode != 5 && mode != 7) return;
             socket.setSoTimeout(0);
             client = new Client(socket, mode == 7);
+            // Daily OS's provider says what it wants before anything else (Daily.camera60):
+            // waited for briefly, so that the camera opens with its lens, rate and size.
+            boolean pendingStill = false;
+            if (Daily.camera60(activity)) {
+                socket.setSoTimeout(400);
+                try {
+                    int first = socket.getInputStream().read();
+                    if (first == 2) { if (!readWant(socket.getInputStream(), client)) return; }
+                    else if (first == 1) pendingStill = true;
+                    else if (first < 0) return;
+                } catch (java.net.SocketTimeoutException e) {
+                    // The iDroid provider: nothing until a still.
+                }
+                socket.setSoTimeout(0);
+            }
             Client previous;
             synchronized (this) {
                 if (closed) return;
@@ -146,8 +184,11 @@ final class CameraLink implements Closeable {
                     handler.post(() -> open(active));
                 else activity.requestPermissions(new String[]{Manifest.permission.CAMERA}, REQUEST);
             });
-            while (socket.getInputStream().read() == 1)
-                handler.post(() -> captureStill(active));
+            if (pendingStill) handler.post(() -> captureStill(active));
+            for (int b; (b = socket.getInputStream().read()) == 1 || b == 2; ) {
+                if (b == 1) handler.post(() -> captureStill(active));
+                else if (!readWant(socket.getInputStream(), active)) break;
+            }
         } catch (IOException e) {
             if (!closed) Log.w("iDroidCamera", "Capture connection closed", e);
         } finally {
@@ -194,7 +235,7 @@ final class CameraLink implements Closeable {
                         camera = device;
                         cameraRotation = rotation;
                         copyRotation = softwareRotation;
-                        fps = fpsRange(info);
+                        fps = fpsRange(info, client.wantFps > 30 ? client.wantFps : 30);
                         startPreview(client, sizes, info);
                     }
                     @Override public void onDisconnected(CameraDevice device) {
@@ -222,14 +263,62 @@ final class CameraLink implements Closeable {
      * [15, 30]. Null where the camera says none.
      */
     static android.util.Range<Integer> fpsRange(CameraCharacteristics info) {
+        return fpsRange(info, 30);
+    }
+
+    /** As fpsRange, up to `max` frames a second (Daily OS's provider asks for 60). */
+    static android.util.Range<Integer> fpsRange(CameraCharacteristics info, int max) {
         android.util.Range<Integer>[] ranges = info.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
         if (ranges == null) return null;
         android.util.Range<Integer> best = null;
         for (android.util.Range<Integer> r : ranges) {
-            if (r.getUpper() > 30) continue;
+            if (r.getUpper() > max) continue;
             if (best == null || r.getUpper() > best.getUpper()
                     || (r.getUpper().equals(best.getUpper()) && r.getLower() > best.getLower()))
                 best = r;
+        }
+        return best;
+    }
+
+    /**
+     * The widest zoom of the phone's first rear camera where it is below 1 (on a logical camera
+     * such as the Xiaomi 13's, the ultra-wide lens), else null. Android 11 and later.
+     */
+    static Float ultraWide(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null;
+        CameraManager manager = context.getSystemService(CameraManager.class);
+        if (manager == null) return null;
+        try {
+            for (String id : manager.getCameraIdList()) {
+                CameraCharacteristics info = manager.getCameraCharacteristics(id);
+                if (!Integer.valueOf(CameraCharacteristics.LENS_FACING_BACK).equals(info.get(CameraCharacteristics.LENS_FACING))) continue;
+                android.util.Range<Float> zoom = info.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+                return zoom != null && zoom.getLower() < 0.95f ? zoom.getLower() : null;
+            }
+        } catch (CameraAccessException | SecurityException e) {
+            Log.w("iDroidCamera", "Cannot read the rear camera's zoom", e);
+        }
+        return null;
+    }
+
+    /**
+     * The preview Daily OS's provider asked for: the size it fills, or the biggest below it of
+     * the same shape, that the camera gives at `rate` frames a second; null where none fits.
+     */
+    static Size wantedSize(CameraCharacteristics info, Size[] sizes, int width, int height, int rate) {
+        if (width <= 0 || height <= 0) return null;
+        StreamConfigurationMap map = info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        long longest = Math.max(width, height), shortest = Math.min(width, height);
+        Size best = null;
+        for (Size size : sizes) {
+            long l = Math.max(size.getWidth(), size.getHeight()), s = Math.min(size.getWidth(), size.getHeight());
+            if (((size.getWidth() | size.getHeight()) & 1) != 0 || l > longest || s > shortest) continue;
+            if (Math.abs(l * shortest - s * longest) > longest * shortest / 50) continue;  // within 2% of the shape
+            if (map != null && rate > 0) {
+                long frame = map.getOutputMinFrameDuration(ImageFormat.YUV_420_888, size);
+                if (frame > 0 && frame > 1_000_000_000L / rate + 500_000L) continue;
+            }
+            if (best == null || l * s > (long) best.getWidth() * best.getHeight()) best = size;
         }
         return best;
     }
@@ -341,6 +430,8 @@ final class CameraLink implements Closeable {
         // or less indoors, and iOS's camera stutters (fpsRange).
         if (template == CameraDevice.TEMPLATE_PREVIEW && fps != null)
             builder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps);
+        if (zoom != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom);
         builder.addTarget(target);
         return builder.build();
     }
@@ -349,8 +440,11 @@ final class CameraLink implements Closeable {
         try {
             OutputStream out = client.socket.getOutputStream();
             Size still = stillSize(activity, info, sizes);
-            Size preview = previewSize(activity, sizes);
+            Size preview = wantedSize(info, sizes, client.wantWidth, client.wantHeight,
+                    fps != null ? fps.getUpper() : 30);
+            if (preview == null) preview = previewSize(activity, sizes);
             if (preview == null) preview = still;
+            zoom = client.lens == 1 ? ultraWide(activity) : null;
             previewShot = false;
             reader = makeReader(client, out, preview, 0);
             if (!still.equals(preview))

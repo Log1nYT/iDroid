@@ -197,6 +197,9 @@
     <string name="apps_pinned">iOS закріплено на екрані: спершу відкріпіть (проведіть угору й затримайте або затисніть «Назад» і «Останні»)</string>
     <string name="daily_status_bar">Рядок стану з Android</string>
     <string name="daily_status_bar_on">Wi‑Fi, мобільна мережа й Bluetooth у рядку стану самої iOS</string>
+    <string name="daily_camera60">Камера iOS: 60 к/с і ширококутна</string>
+    <string name="daily_camera60_on">Відео 1080p 60 к/с і об\'єктив 0,5× у самій Камері iOS (експериментально, після наступного запуску iOS)</string>
+    <string name="daily_camera60_off">Вимкнено: Камера iOS знімає 720p 30 к/с основним об\'єктивом</string>
     <string name="daily_ios_calls">Дзвінки на екрані iOS</string>
     <string name="daily_ios_calls_on">Власний екран дзвінка iOS, Недавні й Контакти (експериментально, після наступного запуску iOS)</string>
     <string name="daily_ios_calls_off">Вимкнено: дзвінки на екрані дзвінка Daily OS</string>

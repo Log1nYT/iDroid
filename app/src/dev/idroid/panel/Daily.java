@@ -15,7 +15,7 @@ import android.content.pm.PackageManager;
  */
 final class Daily {
     private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin",
-            STATUS_BAR = "status-bar", ISLAND = "island", IOS_CALLS = "ios-calls",
+            STATUS_BAR = "status-bar", ISLAND = "island", IOS_CALLS = "ios-calls", CAMERA_60 = "camera-60",
             FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay";
     /** The activity alias that answers Android's Home intent (AndroidManifest.xml). */
     static final String HOME_ALIAS = "dev.idroid.panel.HomeAlias";
@@ -127,5 +127,18 @@ final class Daily {
 
     static void setIosCalls(Context c, boolean on) {
         prefs(c).edit().putBoolean(IOS_CALLS, on).apply();
+    }
+
+    /**
+     * iOS's camera at up to 60 frames a second, 1080p60 video and the ultra-wide lens, through
+     * Daily OS's own camera provider (guest/camera, CameraProfile). Off unless turned on: it is
+     * not tried on a phone yet.
+     */
+    static boolean camera60(Context c) {
+        return prefs(c).getBoolean(CAMERA_60, false);
+    }
+
+    static void setCamera60(Context c, boolean on) {
+        prefs(c).edit().putBoolean(CAMERA_60, on).apply();
     }
 }

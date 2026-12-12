@@ -207,6 +207,9 @@
     <string name="apps_pinned">iOS is pinned to the screen: unpin it first (swipe up and hold, or hold Back and Recents)</string>
     <string name="daily_status_bar">Status bar from Android</string>
     <string name="daily_status_bar_on">Wi‑Fi, mobile network and Bluetooth in iOS\'s own status bar</string>
+    <string name="daily_camera60">iOS camera: 60 fps and ultra-wide</string>
+    <string name="daily_camera60_on">1080p 60 fps video and the 0.5× lens in iOS\'s own Camera (experimental, after the next start of iOS)</string>
+    <string name="daily_camera60_off">Off: iOS\'s Camera films at 720p 30 fps with the main lens</string>
     <string name="daily_ios_calls">Calls on the iOS screen</string>
     <string name="daily_ios_calls_on">iOS\'s own call screen, Recents and Contacts (experimental, after the next start of iOS)</string>
     <string name="daily_ios_calls_off">Off: calls show on the Daily OS call screen</string>

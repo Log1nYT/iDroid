@@ -198,6 +198,11 @@ public final class SettingsActivity extends Activity {
             Daily.setIosCalls(this, !iosCalls);
             go(Page.MAIN);
         });
+        boolean camera60 = Daily.camera60(this);
+        row(g, getString(R.string.daily_camera60), getString(camera60 ? R.string.daily_camera60_on : R.string.daily_camera60_off), v -> {
+            Daily.setCamera60(this, !camera60);
+            go(Page.MAIN);
+        });
         row(g, getString(R.string.rec_title), getString(R.string.rec_title_detail),
                 v -> startActivity(new android.content.Intent(this, RecorderActivity.class)));
         boolean island = Daily.island(this);
