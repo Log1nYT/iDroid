@@ -47,7 +47,17 @@ typedef struct __sFILE FILE;
 extern FILE *__stderrp;
 #define stderr __stderrp
 extern int fprintf(FILE *, const char *, ...);
+#define O_RDONLY 0x0000
 #define O_RDWR 0x0002
+#define O_NONBLOCK 0x0004
+struct timespec { long tv_sec; long tv_nsec; };
+#define CLOCK_MONOTONIC 6
+extern int clock_gettime(int, struct timespec *);
+struct pollfd { int fd; short events; short revents; };
+#define POLLIN 0x0001
+extern int poll(struct pollfd *, unsigned int, int);
+#define isnan(x) __builtin_isnan(x)
+#define isinf(x) __builtin_isinf(x)
 #define O_CLOEXEC 0x01000000
 #define F_DUPFD_CLOEXEC 67
 #define MSG_DONTWAIT 0x80
@@ -127,7 +137,9 @@ typedef struct {
 + (id)numberWithBool:(BOOL)b;
 + (id)numberWithUnsignedLong:(unsigned long)n;
 + (id)numberWithInteger:(NSInteger)n;
++ (id)numberWithFloat:(float)n;
 - (int)intValue;
+- (float)floatValue;
 - (BOOL)boolValue;
 @end
 @interface NSNull : NSObject

@@ -187,7 +187,15 @@ final class CameraLink implements Closeable {
             if (pendingStill) handler.post(() -> captureStill(active));
             for (int b; (b = socket.getInputStream().read()) == 1 || b == 2; ) {
                 if (b == 1) handler.post(() -> captureStill(active));
-                else if (!readWant(socket.getInputStream(), active)) break;
+                else {
+                    int lens = active.lens, rate = active.wantFps, w = active.wantWidth, h = active.wantHeight;
+                    if (!readWant(socket.getInputStream(), active)) break;
+                    // A change mid-session (iOS's 0.5x and 1x, another size or rate): the lens
+                    // alone is the zoom of the running preview; anything else reopens the camera.
+                    if (active.wantFps != rate || active.wantWidth != w || active.wantHeight != h)
+                        handler.post(() -> open(active));
+                    else if (active.lens != lens) handler.post(() -> applyLens(active));
+                }
             }
         } catch (IOException e) {
             if (!closed) Log.w("iDroidCamera", "Capture connection closed", e);
@@ -457,6 +465,19 @@ final class CameraLink implements Closeable {
         }
     }
 
+    /** The running preview at the lens its client now asks for (tag 2 again): no reopen. */
+    private void applyLens(Client client) {
+        if (closed || current != client || activeClient != client || camera == null || session == null) return;
+        zoom = client.lens == 1 ? ultraWide(activity) : null;
+        try {
+            session.setRepeatingRequest(request(CameraDevice.TEMPLATE_PREVIEW, reader.getSurface()), null, handler);
+            Log.w("iDroidCamera", "Lens " + client.lens + " zoom " + zoom);
+        } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
+            Log.w("iDroidCamera", "Lens change failed, reopening", e);
+            open(client);
+        }
+    }
+
     private void configureSession(Client client) throws CameraAccessException {
         List<Surface> targets = new ArrayList<>();
         targets.add(reader.getSurface());
@@ -473,7 +494,7 @@ final class CameraLink implements Closeable {
                     for (ImageReader src : new ImageReader[]{reader, still})
                         dimensions.putInt(swap ? src.getHeight() : src.getWidth()).putInt(swap ? src.getWidth() : src.getHeight());
                     client.socket.getOutputStream().write(dimensions.array());
-                    Log.i("iDroidCamera", "Camera2 " + camera.getId() + " preview " + reader.getWidth() + "x" +
+                    Log.w("iDroidCamera", "Camera2 " + camera.getId() + " preview " + reader.getWidth() + "x" +
                           reader.getHeight() + " still " + still.getWidth() + "x" + still.getHeight() + " copy rotation " + copyRotation);
                     configured.setRepeatingRequest(preview, null, handler);
                 } catch (IOException | CameraAccessException | IllegalStateException e) { disconnect(client.socket); }
