@@ -393,6 +393,7 @@ public final class MainActivity extends Activity {
                 if (state == Kernel.State.RUNNING) {
                     NetState.start(app, new java.io.File(app.getFilesDir(), "root"));
                     Priorities.start(app);
+                    FaceIdLink.start(app, new java.io.File(app.getFilesDir(), "root"));
                     CallLink.start(app, new java.io.File(app.getFilesDir(), "root"));
                 }
             }
@@ -420,7 +421,7 @@ public final class MainActivity extends Activity {
         else registerReceiver(ringerMode, ringer);
         startLink.ringer(audio.getRingerMode() == android.media.AudioManager.RINGER_MODE_NORMAL);
         // With face unlock, Recents shows no picture of iOS.
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!Daily.faceLock(this));
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!Daily.faceLock(this) && !Daily.iosFaceId(this));
         if (island != null) {
             boolean on = Daily.island(this);
             island.setVisibility(on ? View.VISIBLE : View.GONE);

@@ -249,6 +249,15 @@ public final class SettingsActivity extends Activity {
                 go(Page.MAIN);
             });
         }
+        boolean faceId = Daily.iosFaceId(this);
+        row(g, getString(R.string.daily_ios_face_id), getString(faceId ? R.string.daily_ios_face_id_on : R.string.daily_off), v -> {
+            if (!faceId && !FaceLock.secure(this)) {
+                android.widget.Toast.makeText(this, R.string.daily_lock_no_screen_lock, android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            Daily.setIosFaceId(this, !faceId);
+            go(Page.MAIN);
+        });
         row(g, getString(R.string.apps_title), getString(R.string.daily_apps_detail),
                 v -> startActivity(new android.content.Intent(this, AppsActivity.class)));
         row(g, getString(R.string.daily_vendor), getString(R.string.daily_vendor_detail), v -> {

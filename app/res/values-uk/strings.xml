@@ -262,6 +262,8 @@
     <string name="daily_lock">Розблокування обличчям</string>
     <string name="daily_lock_on">Увімкнено: Daily OS просить обличчя або PIN телефона, коли ви повертаєтеся</string>
     <string name="daily_lock_no_screen_lock">Спершу встановіть блокування екрана (PIN, графічний ключ або пароль) у налаштуваннях Android</string>
+    <string name="daily_ios_face_id">Face ID на екрані блокування iOS (експеримент)</string>
+    <string name="daily_ios_face_id_on">Увімкнено: видно екран блокування iOS, а знімає його обличчя або PIN телефона. Торкніться екрана, щоб спробувати ще раз (після наступного запуску iOS)</string>
     <string name="daily_lock_after">Блокувати</string>
     <string name="daily_lock_after_0">Щоразу, коли ви виходите, і коли гасне екран</string>
     <string name="daily_lock_after_1">Через 1 хвилину відсутності або коли гасне екран</string>

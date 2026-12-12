@@ -26,6 +26,12 @@ import android.widget.TextView;
  * It locks when the app starts, when it comes back after the screen was off, and when it
  * comes back after being away for longer than the settings say (0, 1 or 5 minutes). A cancel
  * leaves it locked, with a button to ask again.
+ *
+ * With Face ID on iOS's lock screen (Daily.iosFaceId) the cover is clear: iOS's own lock
+ * screen shows through it, no touch reaches iOS until the phone's unlock matches, a tap asks
+ * again, and a match puts iOS's lock screen away (FaceIdLink). The phone's screen going off
+ * locks iOS as well, and iOS locking by itself (its side button or auto-lock) brings the
+ * cover back, which then asks at the first tap.
  */
 final class FaceLock extends LinearLayout {
     static final int REQUEST = 73;
@@ -35,6 +41,8 @@ final class FaceLock extends LinearLayout {
     private boolean screenOff;  // the screen went off while away
     private long awaySince;     // when the activity stopped (elapsed realtime), 0 while here
     private CancellationSignal cancel;
+    private boolean ios;        // Face ID on iOS's lock screen: the clear cover
+    private boolean here;       // the activity is resumed
 
     FaceLock(Activity a) {
         super(a);
@@ -71,6 +79,20 @@ final class FaceLock extends LinearLayout {
         retry.setBackground(pill);
         retry.setOnClickListener(v -> ask());
         addView(retry);
+        setOnClickListener(v -> { if (ios) ask(); });
+        FaceIdLink.listen(iosLocked -> {
+            if (iosLocked && ios && here && !locked) cover();
+        });
+    }
+
+    /** Locked: the cover up (clear over iOS's lock screen, or opaque), with nothing asked yet. */
+    private void cover() {
+        locked = true;
+        message.setText(null);
+        setBackgroundColor(ios ? Color.TRANSPARENT : Color.BLACK);
+        for (int i = 0; i < getChildCount(); i++) getChildAt(i).setVisibility(ios ? INVISIBLE : VISIBLE);
+        setAlpha(1);
+        setVisibility(VISIBLE);
     }
 
     boolean locked() {
@@ -80,9 +102,13 @@ final class FaceLock extends LinearLayout {
     /** The activity stopped: away from now on, unless it is the phone's own screen for its PIN. */
     void away() {
         if (prompting) return;  // the phone's own PIN screen over the app: not away
+        here = false;
         if (awaySince == 0) awaySince = SystemClock.elapsedRealtime();
         PowerManager pm = activity.getSystemService(PowerManager.class);
-        if (pm != null && !pm.isInteractive()) screenOff = true;
+        if (pm != null && !pm.isInteractive()) {
+            screenOff = true;
+            if (ios) FaceIdLink.lock();
+        }
     }
 
     /** The activity resumed: locks if it is time to, and asks to unlock. */
@@ -91,16 +117,14 @@ final class FaceLock extends LinearLayout {
         boolean wasAway = awaySince != 0, off = screenOff;
         awaySince = 0;
         screenOff = false;
-        if (!Daily.faceLock(activity) || !secure(activity)) {
+        here = true;
+        ios = Daily.iosFaceId(activity);
+        if (!(Daily.faceLock(activity) || ios) || !secure(activity)) {
             if (locked) unlock();
             return;
         }
-        if (!locked && (!ever || off || (wasAway && away >= Daily.faceLockDelay(activity) * 60_000L))) {
-            locked = true;
-            message.setText(null);
-            setAlpha(1);
-            setVisibility(VISIBLE);
-        }
+        if (!locked && (!ever || off || FaceIdLink.iosLocked() && ios
+                || (wasAway && away >= Daily.faceLockDelay(activity) * 60_000L))) cover();
         if (locked && !prompting) post(this::ask);
     }
 
@@ -167,6 +191,7 @@ final class FaceLock extends LinearLayout {
     private void unlock() {
         locked = false;
         ever = true;
+        if (ios) FaceIdLink.unlock();
         animate().alpha(0).setDuration(220).withLayer().withEndAction(() -> {
             if (!locked) setVisibility(GONE);
         });

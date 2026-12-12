@@ -267,6 +267,8 @@ final class GuestFiles {
         if (!cache.isFile()) return;
         boolean bar = Daily.statusBar(c) && new File(root, "usr/libexec/idroid-statusd").isFile();
         boolean calls = Daily.iosCalls(c) && new File(root, "usr/libexec/idroid-calls").isFile();
+        boolean faceId = Daily.iosFaceId(c) && new File(root, FACE_ID_LIB.substring(1)).isFile();
+        lockScreen(root, faceId);
         try {
             Object doc = Bplist.read(readAll(cache));
             if (!(doc instanceof java.util.Map)) return;
@@ -277,6 +279,7 @@ final class GuestFiles {
             boolean changed = put(jobs, STATUSD_JOB, bar ? job("dev.idroid.statusd", "/usr/libexec/idroid-statusd") : null);
             changed |= put(jobs, CALLS_JOB, calls ? job("dev.idroid.calls", "/usr/libexec/idroid-calls") : null);
             changed |= callService(top, new File(cache.getPath() + ".orig"), calls);
+            changed |= faceIdLibrary(top, faceId);
             if (changed) {
                 File fresh = new File(cache.getPath() + ".new");
                 try (OutputStream out = new FileOutputStream(fresh)) {
@@ -290,6 +293,66 @@ final class GuestFiles {
             Log.w(TAG, "cannot register iDroid's optional daemons", e);
         }
         if (calls) installCallsApp(c, root);
+    }
+
+    private static final String FACE_ID_LIB = "/usr/libexec/idroid-faceid.dylib", SPRINGBOARD = "com.apple.SpringBoard";
+
+    /**
+     * Face ID's library (guest/faceid) in SpringBoard: DYLD_INSERT_LIBRARIES in the
+     * EnvironmentVariables of SpringBoard's job while Face ID on iOS's lock screen is on, and
+     * out of them otherwise (the rest of the job as the firmware has it).
+     */
+    @SuppressWarnings("unchecked")
+    private static boolean faceIdLibrary(java.util.Map<String, Object> top, boolean on) {
+        boolean changed = false;
+        for (Object group : top.values()) {
+            if (!(group instanceof java.util.Map)) continue;
+            for (Object j : ((java.util.Map<String, Object>) group).values()) {
+                if (!(j instanceof java.util.Map) || !SPRINGBOARD.equals(((java.util.Map<?, ?>) j).get("Label"))) continue;
+                java.util.Map<String, Object> job = (java.util.Map<String, Object>) j;
+                Object e = job.get("EnvironmentVariables");
+                java.util.Map<String, Object> env = e instanceof java.util.Map ? (java.util.Map<String, Object>) e : null;
+                if (on) {
+                    if (env == null) job.put("EnvironmentVariables", env = new java.util.LinkedHashMap<>());
+                    if (!FACE_ID_LIB.equals(env.get("DYLD_INSERT_LIBRARIES"))) {
+                        env.put("DYLD_INSERT_LIBRARIES", FACE_ID_LIB);
+                        changed = true;
+                    }
+                } else if (env != null && FACE_ID_LIB.equals(env.get("DYLD_INSERT_LIBRARIES"))) {
+                    env.remove("DYLD_INSERT_LIBRARIES");
+                    if (env.isEmpty()) job.remove("EnvironmentVariables");
+                    changed = true;
+                }
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * iOS's lock screen: `fwprep data` turns it off with SpringBoard's SBDontLockEver, a
+     * managed preference of the user. With Face ID on iOS's lock screen that file goes, so the
+     * lock screen is there; without it, it is written back as fwprep writes it.
+     */
+    private static void lockScreen(File root, boolean on) {
+        File f = new File(root, "private/var/Managed Preferences/mobile/com.apple.springboard.plist");
+        try {
+            if (on) {
+                if (f.exists() && !f.delete()) throw new IOException("cannot remove " + f);
+                return;
+            }
+            if (f.exists() || !f.getParentFile().isDirectory()) return;
+            String plist = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                    + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+                    + "<plist version=\"1.0\">\n<dict>\n\t<key>SBDontLockEver</key>\n\t<true/>\n</dict>\n</plist>\n";
+            File fresh = new File(f.getPath() + ".new");
+            try (OutputStream out = new FileOutputStream(fresh)) {
+                out.write(plist.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            fresh.setReadable(true, false);
+            if (!fresh.renameTo(f)) throw new IOException("cannot put " + f + " in place");
+        } catch (IOException e) {
+            Log.w(TAG, "cannot set iOS's lock screen", e);
+        }
     }
 
     /** A daemon of this project's: run as mobile, again only after a failure (an exit of 0 is final). */

@@ -16,7 +16,7 @@ import android.content.pm.PackageManager;
 final class Daily {
     private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin",
             STATUS_BAR = "status-bar", ISLAND = "island", IOS_CALLS = "ios-calls", CAMERA_60 = "camera-60",
-            FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay", GPU_COMPRESSED = "gpu-compressed", HZ_60 = "hz-60", UI_FIRST = "ui-first";
+            FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay", GPU_COMPRESSED = "gpu-compressed", HZ_60 = "hz-60", UI_FIRST = "ui-first", IOS_FACE_ID = "ios-face-id";
     /** The activity alias that answers Android's Home intent (AndroidManifest.xml). */
     static final String HOME_ALIAS = "dev.idroid.panel.HomeAlias";
 
@@ -72,6 +72,19 @@ final class Daily {
 
     static void setFaceLock(Context c, boolean on) {
         prefs(c).edit().putBoolean(FACE_LOCK, on).apply();
+    }
+
+    /**
+     * Face ID on iOS's own lock screen (FaceIdLink, guest/faceid): iOS keeps its lock screen,
+     * which the phone's face unlock (or its PIN) puts away. Off unless turned on; takes effect
+     * at the next start of iOS.
+     */
+    static boolean iosFaceId(Context c) {
+        return prefs(c).getBoolean(IOS_FACE_ID, false);
+    }
+
+    static void setIosFaceId(Context c, boolean on) {
+        prefs(c).edit().putBoolean(IOS_FACE_ID, on).apply();
     }
 
     /** Minutes away after which face unlock asks again: 0, 1 or 5 (a screen turned off always). */
