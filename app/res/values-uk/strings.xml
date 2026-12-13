@@ -209,6 +209,8 @@
     <string name="daily_own_kernel">Ядро Daily OS</string>
     <string name="daily_own_kernel_on">Увімкнено: iOS працює на власній збірці ядра Daily OS, потрібній для Face ID, Wi-Fi і модему (після наступного запуску iOS). Якщо iOS не запускається, вимкни</string>
     <string name="daily_own_kernel_off">Вимкнено: iOS працює на офіційному ядрі iDroid</string>
+    <string name="daily_wifi">Wi-Fi в iOS</string>
+    <string name="daily_wifi_on">Увімкнено: iOS бачить Wi-Fi телефона як свій (мережа, сигнал). Якщо iOS не запускається, вимкни (після наступного запуску iOS)</string>
     <string name="daily_diagnostics">Журнал «заліза»</string>
     <string name="daily_diagnostics_on">Увімкнено: ядро записує, що iOS просить у «заліза», якого ще немає, для Face ID, Wi-Fi і модему. Поки увімкнено, iOS повільніша (після наступного запуску iOS)</string>
     <string name="daily_diagnostics_off">Вимкнено</string>

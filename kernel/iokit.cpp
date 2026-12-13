@@ -36,6 +36,7 @@
 #include "signals.h"
 #include "shm.h"
 #include "vm.h"
+#include "wifi.h"
 
 namespace idroid::iokit {
 
@@ -775,6 +776,71 @@ void set_prop(Value& dict, const char* key, Value val) {
   dict.dict.emplace_back(key, std::move(val));
 }
 
+// With the host Wi-Fi bridge on (kernel/wifi.h), en0 is the phone's Wi-Fi: the device tree
+// gets a wlan node, which launchd's wifid job requires, and the en0 add_network_stack made
+// becomes an 802.11 interface on an 802.11 controller. Without the bridge en0 stays
+// Ethernet, so wifid is never started (it waits forever on Wi-Fi hardware that is not there).
+void add_wifi() {
+  if (!wifi::enabled()) return;
+  auto data = [](const void* p, size_t n) {
+    Value v;
+    v.t = Value::kData;
+    v.s.assign(static_cast<const char*>(p), n);
+    return v;
+  };
+  auto str = [](const char* s) {
+    Value v;
+    v.t = Value::kString;
+    v.s = s;
+    return v;
+  };
+  int iface = -1;
+  bool have_dt = false;
+  uint64_t top = 0;
+  for (size_t i = 0; i < g_nodes.size(); ++i) {
+    if (g_nodes[i].id > top) top = g_nodes[i].id;
+    if (iface < 0 && g_nodes[i].name == "en0" && conforms(g_nodes[i], "IONetworkInterface"))
+      iface = static_cast<int>(i);
+    if (g_nodes[i].name == "wlan" && (g_nodes[i].planes & 2)) have_dt = true;
+  }
+  if (iface < 0) return;
+  if (!have_dt && g_dt_root >= 0) {
+    Node dt;
+    dt.name = "wlan";
+    dt.cls = "IOPlatformDevice";
+    dt.chain = {"IOPlatformDevice", "IOService", "IORegistryEntry", "OSObject"};
+    dt.id = ++top;
+    dt.planes = 2;
+    dt.props.t = Value::kDict;
+    dt.props.dict = {{"name", data("wlan\0", 5)},
+                     {"compatible", data("wlan\0", 5)},
+                     {"device_type", data("network\0", 8)}};
+    dt.parent = g_dt_root;
+    g_nodes[g_dt_root].children.push_back(static_cast<int>(g_nodes.size()));
+    g_nodes.push_back(std::move(dt));
+  }
+  Node& in = g_nodes[iface];
+  in.cls = "IO80211Interface";
+  in.chain = {"IO80211Interface", "IOEthernetInterface", "IONetworkInterface", "IOService",
+              "IORegistryEntry", "OSObject"};
+  set_prop(in.props, "IOClass", str("IO80211Interface"));
+  set_prop(in.props, "IOProviderClass", str("IO80211Controller"));
+  set_prop(in.props, "IOInterfaceName", str("en0"));
+  set_prop(in.props, "IO80211InterfaceRole", str("Infrastructure"));
+  set_prop(in.props, "IOMACAddress", data(wifi::kEn0Mac, sizeof wifi::kEn0Mac));
+  int ctl = in.parent;
+  if (ctl < 0) return;
+  Node& c = g_nodes[ctl];
+  c.name = "iDroidWLANController";
+  c.cls = "IO80211Controller";
+  c.chain = {"IO80211Controller", "IOEthernetController", "IONetworkController", "IOService",
+             "IORegistryEntry", "OSObject"};
+  set_prop(c.props, "IOClass", str("IO80211Controller"));
+  set_prop(c.props, "IOMACAddress", data(wifi::kEn0Mac, sizeof wifi::kEn0Mac));
+  if (c.parent >= 0 && g_nodes[c.parent].name == "idroid-net")
+    set_prop(g_nodes[c.parent].props, "name", str("wlan"));
+}
+
 void sync_display_timing() {
   if (!g_panel_width && !g_panel_height && hostlink::g_refresh_hz <= 0) return;
   auto find_mut = [](Value& dict, const char* key) -> Value* {
@@ -882,6 +948,7 @@ void load() {
   add_smc();
   add_haptics();
   add_credential_manager();
+  add_wifi();
   ILOG(kLoad, "IOKit registry: %zu nodes", g_nodes.size());
 }
 
@@ -2694,6 +2761,13 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
     case 2862: {  // io_service_open_extended(owningTask, connect_type, ndr, properties)
       if (!need_node()) return true;
       uint32_t type = rd.u32();
+      // IO80211.framework falls back to SIOCGA80211/SIOCSA80211 socket ioctls when the
+      // 802.11 interface or controller has no user client (kernel/wifi.cpp answers them).
+      if (conforms(g_nodes[node], "IO80211Controller") ||
+          conforms(g_nodes[node], "IO80211Interface")) {
+        out.ret = kIOReturnUnsupported;
+        return true;
+      }
       ILOG(kMissing, "IOServiceOpen %s type %u", g_nodes[node].cls.c_str(), type);
       if (conforms(g_nodes[node], gpu::kServiceClass) && type == gpu::kEventClient) {
         // A shared event's port: no connection of this process's, an object every process

@@ -243,6 +243,8 @@
     <string name="daily_own_kernel">Daily OS kernel</string>
     <string name="daily_own_kernel_on">On: iOS runs on Daily OS\'s own build of the kernel, which Face ID, Wi-Fi and the modem will need (after the next start of iOS). If iOS does not start, turn it off</string>
     <string name="daily_own_kernel_off">Off: iOS runs on the official iDroid kernel</string>
+    <string name="daily_wifi">Wi-Fi in iOS</string>
+    <string name="daily_wifi_on">On: iOS sees the phone\'s Wi-Fi as its own (network, signal). If iOS does not start, turn it off (after the next start of iOS)</string>
     <string name="daily_diagnostics">Hardware log</string>
     <string name="daily_diagnostics_on">On: the kernel logs what iOS asks of hardware it does not emulate yet, for Face ID, Wi-Fi and the modem. iOS is slower while it is on (after the next start of iOS)</string>
     <string name="daily_diagnostics_off">Off</string>

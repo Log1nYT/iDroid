@@ -313,6 +313,11 @@ public final class SettingsActivity extends Activity {
             Daily.setOwnKernel(this, !own);
             go(Page.MAIN);
         });
+        boolean wifi = Daily.wifi(this);
+        row(g, getString(R.string.daily_wifi), getString(wifi ? R.string.daily_wifi_on : R.string.daily_off), v -> {
+            Daily.setWifi(this, !wifi);
+            go(Page.MAIN);
+        });
         boolean diag = Daily.diagnostics(this);
         row(g, getString(R.string.daily_diagnostics), getString(diag ? R.string.daily_diagnostics_on : R.string.daily_diagnostics_off), v -> {
             Daily.setDiagnostics(this, !diag);

@@ -71,6 +71,10 @@ final class Calls {
         need.add(Manifest.permission.READ_CALL_LOG);
         need.add(Manifest.permission.READ_CONTACTS);
         if (Build.VERSION.SDK_INT >= 33) need.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (Daily.wifi(a)) {  // the Wi-Fi network's name (WifiLink): Android shows it only with location
+            need.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            need.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
         List<String> missing = new ArrayList<>();
         for (String p : need)
             if (a.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing.add(p);

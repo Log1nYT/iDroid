@@ -16,7 +16,7 @@ import android.content.pm.PackageManager;
 final class Daily {
     private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin",
             STATUS_BAR = "status-bar", ISLAND = "island", IOS_CALLS = "ios-calls", CAMERA_60 = "camera-60",
-            FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay", GPU_COMPRESSED = "gpu-compressed", HZ_60 = "hz-60", LIGHT_GRAPHICS = "light-graphics", OWN_KERNEL = "own-kernel", DIAGNOSTICS = "diagnostics", UI_FIRST = "ui-first", IOS_FACE_ID = "ios-face-id";
+            FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay", GPU_COMPRESSED = "gpu-compressed", HZ_60 = "hz-60", LIGHT_GRAPHICS = "light-graphics", OWN_KERNEL = "own-kernel", DIAGNOSTICS = "diagnostics", UI_FIRST = "ui-first", IOS_FACE_ID = "ios-face-id", WIFI = "wifi";
     /** The activity alias that answers Android's Home intent (AndroidManifest.xml). */
     static final String HOME_ALIAS = "dev.idroid.panel.HomeAlias";
 
@@ -217,6 +217,19 @@ final class Daily {
      * ikernel logs what iOS asks of hardware it does not emulate (--log missing): the drivers
      * for Face ID, Wi-Fi and the modem are written from these logs. Slower: off unless turned on.
      */
+    /**
+     * The phone's Wi-Fi shown to iOS as its own (kernel/wifi.h): en0 becomes an 802.11
+     * interface and wifid runs. Needs Daily OS's own kernel. On unless turned off, so it can be
+     * turned off if iOS does not start with it.
+     */
+    static boolean wifi(Context c) {
+        return prefs(c).getBoolean(WIFI, true);
+    }
+
+    static void setWifi(Context c, boolean on) {
+        prefs(c).edit().putBoolean(WIFI, on).apply();
+    }
+
     static boolean diagnostics(Context c) {
         return prefs(c).getBoolean(DIAGNOSTICS, false);
     }
