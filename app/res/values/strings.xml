@@ -240,6 +240,15 @@
     <string name="daily_ui_first">iOS interface first</string>
     <string name="daily_ui_first_on">On: the screen\'s drawing and the Home Screen run ahead of iOS\'s background services (photo analysis, indexing), for fewer stutters and less heat</string>
     <string name="daily_ui_first_off">Off: every iOS process weighs the same</string>
+    <string name="daily_own_kernel">Daily OS kernel</string>
+    <string name="daily_own_kernel_on">On: iOS runs on Daily OS\'s own build of the kernel, which Face ID, Wi-Fi and the modem will need (after the next start of iOS). If iOS does not start, turn it off</string>
+    <string name="daily_own_kernel_off">Off: iOS runs on the official iDroid kernel</string>
+    <string name="daily_diagnostics">Hardware log</string>
+    <string name="daily_diagnostics_on">On: the kernel logs what iOS asks of hardware it does not emulate yet, for Face ID, Wi-Fi and the modem. iOS is slower while it is on (after the next start of iOS)</string>
+    <string name="daily_diagnostics_off">Off</string>
+    <string name="daily_light">Lighter graphics</string>
+    <string name="daily_light_on">On: iOS draws its glass and blurs solid (Reduce Transparency), for a smoother interface and less heat (after the next start of iOS)</string>
+    <string name="daily_light_off">Off: iOS\'s full glass and blur effects</string>
     <string name="daily_hz60">Battery saver: 60 Hz</string>
     <string name="daily_hz60_on">On: iOS draws at 60 frames a second at most, for less heat and longer battery (after the next start of iOS)</string>
     <string name="daily_hz60_off">Off: iOS draws at the screen\'s fastest rate</string>

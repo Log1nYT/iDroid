@@ -16,7 +16,7 @@ import android.content.pm.PackageManager;
 final class Daily {
     private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin",
             STATUS_BAR = "status-bar", ISLAND = "island", IOS_CALLS = "ios-calls", CAMERA_60 = "camera-60",
-            FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay", GPU_COMPRESSED = "gpu-compressed", HZ_60 = "hz-60", UI_FIRST = "ui-first", IOS_FACE_ID = "ios-face-id";
+            FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay", GPU_COMPRESSED = "gpu-compressed", HZ_60 = "hz-60", LIGHT_GRAPHICS = "light-graphics", OWN_KERNEL = "own-kernel", DIAGNOSTICS = "diagnostics", UI_FIRST = "ui-first", IOS_FACE_ID = "ios-face-id";
     /** The activity alias that answers Android's Home intent (AndroidManifest.xml). */
     static final String HOME_ALIAS = "dev.idroid.panel.HomeAlias";
 
@@ -186,5 +186,42 @@ final class Daily {
 
     static void setUiFirst(Context c, boolean on) {
         prefs(c).edit().putBoolean(UI_FIRST, on).apply();
+    }
+
+    /**
+     * Lighter iOS graphics: iOS's own Reduce Transparency, so its glass and blurs are drawn
+     * solid. Those are most of the GPU's work in a frame here: off unless turned on.
+     */
+    static boolean lightGraphics(Context c) {
+        return prefs(c).getBoolean(LIGHT_GRAPHICS, false);
+    }
+
+    static void setLightGraphics(Context c, boolean on) {
+        prefs(c).edit().putBoolean(LIGHT_GRAPHICS, on).apply();
+    }
+
+    /**
+     * Daily OS's own build of ikernel (libikernel_daily.so, scripts/build-ikernel-linux.sh),
+     * from this branch's kernel sources, in place of the official libikernel.so: off unless
+     * turned on, while it is new.
+     */
+    static boolean ownKernel(Context c) {
+        return prefs(c).getBoolean(OWN_KERNEL, false);
+    }
+
+    static void setOwnKernel(Context c, boolean on) {
+        prefs(c).edit().putBoolean(OWN_KERNEL, on).apply();
+    }
+
+    /**
+     * ikernel logs what iOS asks of hardware it does not emulate (--log missing): the drivers
+     * for Face ID, Wi-Fi and the modem are written from these logs. Slower: off unless turned on.
+     */
+    static boolean diagnostics(Context c) {
+        return prefs(c).getBoolean(DIAGNOSTICS, false);
+    }
+
+    static void setDiagnostics(Context c, boolean on) {
+        prefs(c).edit().putBoolean(DIAGNOSTICS, on).apply();
     }
 }

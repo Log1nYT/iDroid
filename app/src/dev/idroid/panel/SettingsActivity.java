@@ -303,6 +303,21 @@ public final class SettingsActivity extends Activity {
             Daily.setUiFirst(this, !uiFirst);
             go(Page.MAIN);
         });
+        boolean light = Daily.lightGraphics(this);
+        row(g, getString(R.string.daily_light), getString(light ? R.string.daily_light_on : R.string.daily_light_off), v -> {
+            Daily.setLightGraphics(this, !light);
+            go(Page.MAIN);
+        });
+        boolean own = Daily.ownKernel(this);
+        row(g, getString(R.string.daily_own_kernel), getString(own ? R.string.daily_own_kernel_on : R.string.daily_own_kernel_off), v -> {
+            Daily.setOwnKernel(this, !own);
+            go(Page.MAIN);
+        });
+        boolean diag = Daily.diagnostics(this);
+        row(g, getString(R.string.daily_diagnostics), getString(diag ? R.string.daily_diagnostics_on : R.string.daily_diagnostics_off), v -> {
+            Daily.setDiagnostics(this, !diag);
+            go(Page.MAIN);
+        });
         boolean hz60 = Daily.hz60(this);
         row(g, getString(R.string.daily_hz60), getString(hz60 ? R.string.daily_hz60_on : R.string.daily_hz60_off), v -> {
             Daily.setHz60(this, !hz60);

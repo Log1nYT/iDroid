@@ -97,14 +97,13 @@ struct Value {
   uint32_t bits = 64;
   bool b = false;
   std::string s;  // string or data bytes
-  std::vector<std::pair<std::string, Value>> dict;
+  // A key and its value. Not a std::pair: libstdc++ (the glibc build, scripts/build-ikernel-linux.sh)
+  // will not make a vector of a pair whose type is not complete yet.
+  struct KV;
+  std::vector<KV> dict;
   std::vector<Value> arr;
 
-  const Value* get(const char* key) const {
-    for (const auto& kv : dict)
-      if (kv.first == key) return &kv.second;
-    return nullptr;
-  }
+  const Value* get(const char* key) const;
 
   // IOKit's serializer marks a floating-point CFNumber by its size, 63 bits for a double and
   // 31 for a float, and sends its bits as they are (Flutter gives an IOSurface's width and
@@ -134,6 +133,18 @@ struct Value {
     return d > -9.2e18 && d < 9.2e18 ? static_cast<uint64_t>(static_cast<int64_t>(d)) : UINT64_MAX;
   }
 };
+
+struct Value::KV {
+  std::string first;
+  Value second;
+  KV(std::string f, Value v) : first(std::move(f)), second(std::move(v)) {}
+};
+
+const Value* Value::get(const char* key) const {
+  for (const auto& kv : dict)
+    if (kv.first == key) return &kv.second;
+  return nullptr;
+}
 
 bool equal(const Value& a, const Value& b) {
   if (a.t != b.t) {

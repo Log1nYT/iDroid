@@ -19,6 +19,9 @@ import java.net.Socket;
  * the GPU's host (Gpu), started before them where the device has a GPU for it.
  */
 final class Kernel {
+    /** Daily OS's own build of ikernel, beside the official one (Daily.ownKernel). */
+    static final String OWN_KERNEL = "libikernel_daily.so";
+
     private static final String TAG = "iDroid";
     private static final long PANEL_GONE_MS = 5000;  // for a killed system's panel link to close
     /**
@@ -64,9 +67,15 @@ final class Kernel {
         Integer override = overridePort(extra);
         int port = override != null ? override : freePorts();
         HomeReady.forget(c);  // the new system says again when its Home Screen is up
-        String ikernel = c.getApplicationInfo().nativeLibraryDir + "/libikernel.so";
+        String libs = c.getApplicationInfo().nativeLibraryDir;
+        File own = new File(libs, OWN_KERNEL);
+        String ikernel = Daily.ownKernel(c) && own.canExecute() ? own.getPath() : libs + "/libikernel.so";
         java.util.List<String> cmd = new java.util.ArrayList<>();
         cmd.add(ikernel);
+        if (Daily.diagnostics(c) && !extra.contains("--log")) {
+            cmd.add("--log");
+            cmd.add("missing");
+        }
         cmd.add("--root");
         cmd.add(new File(home, "root").getPath());
         cmd.add("--battery-socket");
@@ -414,7 +423,7 @@ final class Kernel {
             ++mine;
             try {
                 String exe = Os.readlink("/proc/" + pid + "/exe");
-                if (exe.endsWith("/libikernel.so")) {
+                if (exe.endsWith("/libikernel.so") || exe.endsWith("/" + OWN_KERNEL)) {
                     android.os.Process.killProcess(pid);
                 } else if (exe.endsWith("/" + Gpu.HOST)) {
                     hosts.add(pid);

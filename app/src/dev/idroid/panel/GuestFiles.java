@@ -48,6 +48,7 @@ final class GuestFiles {
         daemonJobs(c, root);
         statusBar(c, root);
         shallowFramebuffer(root);
+        lightGraphics(root, Daily.lightGraphics(c));
         timeZone(root);
         registry(c, root);
         camera(c, root);
@@ -358,6 +359,33 @@ final class GuestFiles {
             if (!fresh.renameTo(f)) throw new IOException("cannot put " + f + " in place");
         } catch (IOException e) {
             Log.w(TAG, "cannot set iOS's lock screen", e);
+        }
+    }
+
+    /**
+     * Daily OS's lighter graphics: Reduce Transparency, set as a managed preference of the
+     * user's (read where iOS reads its own Accessibility setting), so glass and blurs are drawn
+     * solid. Turned off, the file goes and iOS's own setting is back.
+     */
+    private static void lightGraphics(File root, boolean on) {
+        File f = new File(root, "private/var/Managed Preferences/mobile/com.apple.Accessibility.plist");
+        try {
+            if (!on) {
+                if (f.exists() && !f.delete()) throw new IOException("cannot remove " + f);
+                return;
+            }
+            if (!f.getParentFile().isDirectory()) return;
+            String plist = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                    + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+                    + "<plist version=\"1.0\">\n<dict>\n\t<key>EnhancedBackgroundContrastEnabled</key>\n\t<true/>\n</dict>\n</plist>\n";
+            File fresh = new File(f.getPath() + ".new");
+            try (OutputStream out = new FileOutputStream(fresh)) {
+                out.write(plist.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            fresh.setReadable(true, false);
+            if (!fresh.renameTo(f)) throw new IOException("cannot put " + f + " in place");
+        } catch (IOException e) {
+            Log.w(TAG, "cannot set iOS's lighter graphics", e);
         }
     }
 

@@ -206,6 +206,15 @@
     <string name="daily_ui_first">Інтерфейс iOS понад усе</string>
     <string name="daily_ui_first_on">Увімкнено: малювання екрана й головний екран мають перевагу над фоновими службами iOS (аналіз фото, індексування), тож менше підлагувань і нагріву</string>
     <string name="daily_ui_first_off">Вимкнено: усі процеси iOS мають однакову вагу</string>
+    <string name="daily_own_kernel">Ядро Daily OS</string>
+    <string name="daily_own_kernel_on">Увімкнено: iOS працює на власній збірці ядра Daily OS, потрібній для Face ID, Wi-Fi і модему (після наступного запуску iOS). Якщо iOS не запускається, вимкни</string>
+    <string name="daily_own_kernel_off">Вимкнено: iOS працює на офіційному ядрі iDroid</string>
+    <string name="daily_diagnostics">Журнал «заліза»</string>
+    <string name="daily_diagnostics_on">Увімкнено: ядро записує, що iOS просить у «заліза», якого ще немає, для Face ID, Wi-Fi і модему. Поки увімкнено, iOS повільніша (після наступного запуску iOS)</string>
+    <string name="daily_diagnostics_off">Вимкнено</string>
+    <string name="daily_light">Легша графіка</string>
+    <string name="daily_light_on">Увімкнено: iOS малює скло й розмиття суцільними (Зменшити прозорість), тож інтерфейс плавніший і менше гріється (після наступного запуску iOS)</string>
+    <string name="daily_light_off">Вимкнено: повні ефекти скла й розмиття iOS</string>
     <string name="daily_hz60">Економія батареї: 60 Гц</string>
     <string name="daily_hz60_on">Увімкнено: iOS малює не більше 60 кадрів на секунду, менше гріється й довше тримає заряд (після наступного запуску iOS)</string>
     <string name="daily_hz60_off">Вимкнено: iOS малює з найвищою частотою екрана</string>
