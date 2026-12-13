@@ -148,7 +148,8 @@ public final class MainActivity extends Activity {
      * service (IosService) is what keeps iOS alive in the background: asked for once.
      */
     private void askForNotifications() {
-        if (askForPhoneState()) return;  // one question at a time; notifications at the next start
+        if (askForLocation()) return;  // one question at a time; the rest at the next start
+        if (askForPhoneState()) return;
         if (Build.VERSION.SDK_INT < 33 || !Daily.background(this)) return;
         if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
             return;
@@ -156,6 +157,22 @@ public final class MainActivity extends Activity {
         if (p.getBoolean("asked-notifications", false)) return;
         p.edit().putBoolean("asked-notifications", true).apply();
         requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 72);
+    }
+
+    /**
+     * The names of Wi-Fi networks around (iOS's Wi-Fi list) and the joined network's name:
+     * Android shows them only to an app with location access. Asked once, first.
+     */
+    private boolean askForLocation() {
+        if (!Daily.wifi(this)) return false;
+        if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            return false;
+        android.content.SharedPreferences p = getSharedPreferences("daily", MODE_PRIVATE);
+        if (p.getBoolean("asked-location", false)) return false;
+        p.edit().putBoolean("asked-location", true).apply();
+        requestPermissions(new String[] {android.Manifest.permission.ACCESS_FINE_LOCATION,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION}, 74);
+        return true;
     }
 
     /** The mobile network's badge (LTE, 5G) and a connected headset for iOS's status bar: asked once. */
@@ -637,6 +654,7 @@ public final class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
+        if (request == 74) WifiLink.locationChanged();
         if (request == CameraLink.REQUEST && camera != null)
             camera.permissionResult(results.length != 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
     }

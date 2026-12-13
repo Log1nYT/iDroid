@@ -33,6 +33,41 @@ static_assert(sizeof(Report) == 84);
 bool enabled();
 void set_enabled(bool on);
 
+// One network Android's last scan saw (WifiLink's 'IDWS' record carries up to kMaxScan).
+// security: 0 open, 1 WEP, 2 WPA/WPA2 personal, 3 WPA3 personal (SAE), 4 enterprise,
+// 5 WPA2/WPA3 transition.
+struct ScanEntry {
+  uint8_t ssid_len;
+  uint8_t security;
+  uint16_t pad;
+  int32_t rssi;
+  uint32_t frequency;
+  uint8_t bssid[6];
+  uint8_t pad2[2];
+  uint8_t ssid[32];
+};
+static_assert(sizeof(ScanEntry) == 52);
+inline constexpr uint32_t kMaxScan = 24;
+
+// What iOS asked to join (the 'IDWJ' record to Android). key_kind: 0 none, 1 the
+// passphrase, 2 a WPA PMK (32 bytes), which Android's public API cannot take.
+struct JoinRequest {
+  uint32_t ssid_len;
+  uint8_t ssid[32];
+  uint32_t security;
+  uint32_t key_kind;
+  uint32_t key_len;
+  uint8_t key[64];
+};
+static_assert(sizeof(JoinRequest) == 112);
+
+// Publishes Android's scan results.
+void report_scan(const ScanEntry* entries, uint32_t count);
+
+// The next request for Android, for the wifi link's writer in the first process: waits
+// until one newer than *seen; returns 1 for a scan, 2 for a join (filled in), 0 on timeout.
+int take_request(uint32_t* seen, JoinRequest* join, int64_t timeout_ns);
+
 // Allocates the shared Wi-Fi state in the arena (before the first fork).
 void init();
 

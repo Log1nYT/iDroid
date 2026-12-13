@@ -671,7 +671,14 @@ void* audio_main(void* arg) {
 
 // ---- Wi-Fi ----
 
-constexpr uint32_t kWifiMagic = 0x46574449;  // 'IDWF'
+constexpr uint32_t kWifiMagic = 0x46574449;      // 'IDWF': the current network
+constexpr uint32_t kWifiScanMagic = 0x53574449;  // 'IDWS': the last scan
+constexpr uint32_t kWifiAskScan = 0x51574449;    // 'IDWQ': to Android, scan again
+constexpr uint32_t kWifiAskJoin = 0x4a574449;    // 'IDWJ': to Android, join this network
+struct WifiScan {
+  uint32_t count;
+  wifi::ScanEntry entries[wifi::kMaxScan];
+};
 std::mutex g_wifi_fds_lock;
 int g_wifi_listener = -1;
 int g_wifi_client = -1;
@@ -680,6 +687,52 @@ bool valid_wifi_report(const wifi::Report& r) {
   return (r.powered == 0 || r.powered == 1) &&
          (r.associated == 0 || r.associated == 1) &&
          r.ssid_len <= sizeof(r.ssid);
+}
+
+bool recv_all(int fd, void* dst, size_t n) {
+  auto* p = static_cast<uint8_t*>(dst);
+  while (n) {
+    ssize_t r = recv(fd, p, n, 0);
+    if (r < 0 && errno == EINTR) continue;
+    if (r <= 0) return false;
+    p += r;
+    n -= static_cast<size_t>(r);
+  }
+  return true;
+}
+
+// Carries iOS's requests (scan, join) to Android over the connected link.
+void* wifi_ask_main(void*) {
+  uint32_t seen = 0;
+  while (true) {
+    wifi::JoinRequest join{};
+    int kind = wifi::take_request(&seen, &join, 5'000'000'000LL);
+    if (kind == 1 || kind == 2) {
+      uint8_t msg[4 + sizeof join];
+      uint32_t tag = kind == 1 ? kWifiAskScan : kWifiAskJoin;
+      memcpy(msg, &tag, 4);
+      size_t n = 4;
+      if (kind == 2) {
+        memcpy(msg + 4, &join, sizeof join);
+        n += sizeof join;
+      }
+      {
+        std::lock_guard<std::mutex> hold(g_wifi_fds_lock);
+        if (g_wifi_client >= 0) {
+          size_t off = 0;
+          while (off < n) {
+            ssize_t w = send(g_wifi_client, msg + off, n - off, MSG_NOSIGNAL);
+            if (w < 0 && errno == EINTR) continue;
+            if (w <= 0) break;
+            off += static_cast<size_t>(w);
+          }
+        }
+      }
+      memset(msg, 0, sizeof msg);  // the password, if any, leaves no copy here
+    }
+    memset(&join, 0, sizeof join);
+  }
+  return nullptr;
 }
 
 void* wifi_main(void*) {
@@ -704,21 +757,22 @@ void* wifi_main(void*) {
     ucred peer{};
     socklen_t len = sizeof peer;
     if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &len) == 0 && peer.uid == uid) {
-      uint8_t record[4 + sizeof(wifi::Report)];
-      size_t have = 0;
+      // Records: a 4-byte tag, then its payload: 'IDWF' the current network (Report),
+      // 'IDWS' the last scan (count + kMaxScan entries).
       while (true) {
-        ssize_t r = recv(fd, record + have, sizeof record - have, 0);
-        if (r < 0 && errno == EINTR) continue;
-        if (r <= 0) break;
-        have += static_cast<size_t>(r);
-        if (have < sizeof record) continue;
-        have = 0;
         uint32_t magic;
-        memcpy(&magic, record, 4);
-        if (magic != kWifiMagic) break;
-        wifi::Report reading;
-        memcpy(&reading, record + 4, sizeof reading);
-        if (valid_wifi_report(reading)) wifi::report(reading);
+        if (!recv_all(fd, &magic, 4)) break;
+        if (magic == kWifiMagic) {
+          wifi::Report reading;
+          if (!recv_all(fd, &reading, sizeof reading)) break;
+          if (valid_wifi_report(reading)) wifi::report(reading);
+        } else if (magic == kWifiScanMagic) {
+          WifiScan scan;
+          if (!recv_all(fd, &scan, sizeof scan)) break;
+          if (scan.count <= wifi::kMaxScan) wifi::report_scan(scan.entries, scan.count);
+        } else {
+          break;
+        }
       }
     }
     std::lock_guard<std::mutex> hold(g_wifi_fds_lock);
@@ -1261,6 +1315,11 @@ bool serve_wifi(const char* path) {
   pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
   g_wifi_listener = fd;
   int err = create_host_thread(&t, &attr, wifi_main, nullptr);
+  if (err == 0) {
+    pthread_t ask;
+    if (create_host_thread(&ask, &attr, wifi_ask_main, nullptr) != 0)
+      logf("ikernel: wifi link: cannot start the request writer");
+  }
   pthread_attr_destroy(&attr);
   if (err != 0) {
     logf("ikernel: wifi link: cannot start listener: errno %d", err);

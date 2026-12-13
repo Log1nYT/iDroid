@@ -141,7 +141,14 @@ struct Shared {
   Report report{};
   uint32_t scan_index = 0;
   SharedEvent events[kEventRingSize]{};
+  uint32_t scan_count = 0;
+  ScanEntry scans[kMaxScan]{};
+  std::atomic<uint32_t> req_seq{0};  // requests for Android: wakes the link's writer
+  uint32_t req_kind = 0;             // of the newest request
+  JoinRequest join{};                // its network (the key is cleared once taken)
 };
+
+void push_request(uint32_t kind, const JoinRequest* join);
 
 Shared* g_shared = nullptr;
 
@@ -309,7 +316,7 @@ void ensure_kev_watcher_locked() {
 }
 
 // Builds minimal IEEE 802.11 Information Elements (SSID + Supported Rates + WPA2 RSN).
-size_t build_ies(const Report& r, uint8_t* dst, size_t cap) {
+size_t build_ies(const Report& r, uint8_t* dst, size_t cap, uint8_t security) {
   size_t pos = 0;
   auto push_ie = [&](uint8_t id, const void* data, uint8_t len) {
     if (pos + 2 + len > cap) return;
@@ -324,15 +331,25 @@ size_t build_ies(const Report& r, uint8_t* dst, size_t cap) {
   push_ie(1, kRates, sizeof kRates);  // Supported Rates
   static constexpr uint8_t kExtRates[] = {0x30, 0x48, 0x60, 0x6c};
   push_ie(50, kExtRates, sizeof kExtRates);  // Extended Supported Rates
-  // RSN IE: version 1, CCMP group cipher, 1 pairwise CCMP, 1 AKM PSK, RSN caps 0.
-  static constexpr uint8_t kRsn[] = {
-      0x01, 0x00,
-      0x00, 0x0f, 0xac, 0x04,
-      0x01, 0x00, 0x00, 0x0f, 0xac, 0x04,
-      0x01, 0x00, 0x00, 0x0f, 0xac, 0x02,
-      0x00, 0x00,
+  if (security < 2) return pos;  // open or WEP: no RSN element
+  // RSN IE: version 1, CCMP group and pairwise ciphers, then the AKMs: PSK (2), SAE (8),
+  // 802.1X (1). A WPA2 network is offered as WPA2/WPA3 transition, so that iOS joins
+  // it with SAE, which hands the driver the password itself rather than a PMK made
+  // from it (Android takes a password, not a PMK). MFP capable; required for SAE only.
+  uint8_t rsn[32] = {0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04};
+  uint8_t n = 12;
+  auto akm = [&](uint8_t suite) {
+    rsn[n++] = 0x00; rsn[n++] = 0x0f; rsn[n++] = 0xac; rsn[n++] = suite;
   };
-  push_ie(48, kRsn, sizeof kRsn);
+  uint8_t count = security == 4 || security == 3 ? 1 : 2;
+  rsn[n++] = count;
+  rsn[n++] = 0x00;
+  if (security == 4) akm(1);
+  else if (security == 3) akm(8);
+  else { akm(2); akm(8); }
+  rsn[n++] = security == 3 ? 0xc0 : 0x80;  // RSN capabilities: MFPC [| MFPR]
+  rsn[n++] = 0x00;
+  push_ie(48, rsn, n);
   return pos;
 }
 
@@ -345,7 +362,7 @@ bool give_guest(const A80211Req& req, const void* src, size_t len) {
 }
 
 // Writes an apple80211_scan_result (used by SCAN_RESULT=11 and CURRENT_NETWORK=103).
-Sys fill_scan_result(const A80211Req& req, const Report& r) {
+Sys fill_scan_result(const A80211Req& req, const Report& r, uint8_t security = 2) {
   if (!req.req_data || req.req_len < 0x8c) return Sys::fail(d::EINVAL_);
   if (!vm::range_in_guest(req.req_data, req.req_len)) return Sys::fail(d::EFAULT_);
 
@@ -363,7 +380,7 @@ Sys fill_scan_result(const A80211Req& req, const Report& r) {
   int16_t rssi = static_cast<int16_t>(std::clamp(r.rssi, -100, -20));
   int16_t snr = static_cast<int16_t>(std::max(0, rssi - noise));
   uint16_t beacon_iv = 100;
-  uint16_t cap = 0x0431;  // ESS | Privacy | ShortPreamble | ShortSlot
+  uint16_t cap = security == 0 ? 0x0421 : 0x0431;  // ESS | [Privacy |] ShortPreamble | ShortSlot
   uint8_t rate_count = 12;
   static constexpr uint32_t kRates[12] = {1, 2, 5, 11, 6, 9, 12, 18, 24, 36, 48, 54};
   uint8_t slen = static_cast<uint8_t>(std::min<uint32_t>(r.ssid_len, 32));
@@ -382,7 +399,7 @@ Sys fill_scan_result(const A80211Req& req, const Report& r) {
   buf[0x60] = slen;
   if (slen) memcpy(buf.data() + 0x61, r.ssid, slen);
   // age_ms = 0 at 0x84, flags = 0 at 0x88
-  size_t ie_len = max_ie ? build_ies(r, buf.data() + 0x8c, max_ie) : 0;
+  size_t ie_len = max_ie ? build_ies(r, buf.data() + 0x8c, max_ie, security) : 0;
   uint16_t ie_len16 = static_cast<uint16_t>(ie_len);
   memcpy(buf.data() + 0x8a, &ie_len16, 2);
 
@@ -397,6 +414,29 @@ static constexpr uint16_t kSupportedFreqs[] = {
     5745, 5765, 5785, 5805, 5825,
 };
 constexpr size_t kNumSupportedFreqs = sizeof(kSupportedFreqs) / sizeof(kSupportedFreqs[0]);
+
+void push_request(uint32_t kind, const JoinRequest* join) {
+  {
+    shm::Hold hold(g_shared->lock);
+    // A scan does not replace a join that is not taken yet.
+    if (kind == 1 && g_shared->req_kind == 2 && g_shared->join.ssid_len) return;
+    g_shared->req_kind = kind;
+    if (join) g_shared->join = *join;
+    g_shared->req_seq.fetch_add(1, std::memory_order_release);
+  }
+  shm::futex_wake_all(&g_shared->req_seq);
+}
+
+// The joined network's security, as Android's scan saw it (WPA2 when the scan lacks it).
+uint8_t current_security(const Report& r) {
+  if (!g_shared) return 2;
+  shm::Hold hold(g_shared->lock);
+  for (uint32_t i = 0; i < g_shared->scan_count; ++i) {
+    const ScanEntry& c = g_shared->scans[i];
+    if (c.ssid_len == r.ssid_len && !memcmp(c.ssid, r.ssid, c.ssid_len)) return c.security;
+  }
+  return 2;
+}
 
 Sys handle_get_a80211(uint64_t arg, A80211Req& req) {
   Report r{};
@@ -556,18 +596,38 @@ Sys handle_get_a80211(uint64_t arg, A80211Req& req) {
       if (!give_guest(req, &ans, sizeof ans)) return Sys::fail(d::EFAULT_);
       return Sys::ok();
     }
-    case 11: {  // SCAN_RESULT: yield current network once, then EIO
-      uint32_t idx = 0;
-      if (g_shared) {
+    case 11: {  // SCAN_RESULT: Android's last scan, one network per call, then EIO
+      if (!g_shared) return Sys::fail(d::EIO_);
+      Report e = r;
+      uint8_t security = 2;
+      {
         shm::Hold hold(g_shared->lock);
-        idx = g_shared->scan_index++;
+        if (g_shared->scan_count == 0) {
+          // No scan from Android (no location permission): the current network alone.
+          if (!assoc || g_shared->scan_index++ > 0) return Sys::fail(d::EIO_);
+        } else {
+          // The joined network is iOS's current one already: leave it out of the list.
+          const ScanEntry* s = nullptr;
+          while (g_shared->scan_index < g_shared->scan_count) {
+            const ScanEntry& c = g_shared->scans[g_shared->scan_index++];
+            if (assoc && c.ssid_len == r.ssid_len && !memcmp(c.ssid, r.ssid, c.ssid_len)) continue;
+            s = &c;
+            break;
+          }
+          if (!s) return Sys::fail(d::EIO_);
+          e.ssid_len = s->ssid_len;
+          memcpy(e.ssid, s->ssid, sizeof e.ssid);
+          memcpy(e.bssid, s->bssid, 6);
+          e.rssi = s->rssi;
+          e.frequency = s->frequency;
+          security = s->security;
+        }
       }
-      if (!assoc || idx > 0) return Sys::fail(d::EIO_);
-      return fill_scan_result(req, r);
+      return fill_scan_result(req, e, security);
     }
     case 103: {  // CURRENT_NETWORK
       if (!assoc) return Sys::fail(d::ENXIO_);
-      return fill_scan_result(req, r);
+      return fill_scan_result(req, r, current_security(r));
     }
     case 80: {  // LINK_CHANGED_EVENT_DATA
       LinkChangedData lc{};
@@ -595,6 +655,7 @@ Sys handle_set_a80211(const A80211Req& req) {
           push_80211_event_locked(kEvtScanDone);
         }
         shm::futex_wake_all(&g_shared->event_seq);
+        push_request(1, nullptr);  // Android scans again; its results come as a new list
       }
       return Sys::ok();
     }
@@ -608,9 +669,46 @@ Sys handle_set_a80211(const A80211Req& req) {
       }
       return Sys::ok();
     }
-    case 20: {  // ASSOCIATE: report current host state
+    case 20: {  // ASSOCIATE (apple80211_assoc_data)
       Report r{};
       current(&r);
+      // The network iOS asks for: a new one is Android's to join (WifiLink); the one
+      // Android is on already is answered at once.
+      if (g_shared && req.req_data && req.req_len >= 0x48 + 32 &&
+          vm::range_in_guest(req.req_data, req.req_len)) {
+        const uint8_t* ad = gp<uint8_t>(req.req_data);
+        JoinRequest j{};
+        uint16_t auth_upper = 0;
+        uint32_t cipher = 0, key_len = 0;
+        memcpy(&auth_upper, ad + 8, 2);
+        memcpy(&j.ssid_len, ad + 12, 4);
+        if (j.ssid_len > 32) j.ssid_len = 32;
+        memcpy(j.ssid, ad + 16, j.ssid_len);
+        memcpy(&key_len, ad + 0x3c, 4);
+        memcpy(&cipher, ad + 0x40, 4);
+        const size_t key_room = std::min<size_t>(62, req.req_len - 0x48);  // key[32] + pad[30]
+        if (key_len > key_room) key_len = 0;
+        bool printable = key_len >= 8 && key_len <= 63;
+        for (uint32_t i = 0; printable && i < key_len; ++i)
+          printable = ad[0x48 + i] >= 0x20 && ad[0x48 + i] < 0x7f;
+        j.key_kind = printable ? 1 : (cipher == 6 && key_len == 32) ? 2 : 0;
+        if (j.key_kind) {
+          j.key_len = key_len;
+          memcpy(j.key, ad + 0x48, key_len);
+        }
+        j.security = auth_upper == 0 ? 0 : 2;
+        // What iOS hands over, without the key itself: the next builds are made from it.
+        ILOG(kMissing, "wifi join: ssid len %u auth %#x cipher %u key len %u kind %u",
+             j.ssid_len, auth_upper, cipher, key_len, j.key_kind);
+        const bool same = r.powered && r.associated && r.ssid_len == j.ssid_len &&
+                          !memcmp(r.ssid, j.ssid, j.ssid_len);
+        if (!same && j.ssid_len) {
+          push_request(2, &j);
+          memset(&j, 0, sizeof j);
+          return Sys::ok();
+        }
+        memset(&j, 0, sizeof j);
+      }
       if (g_shared && r.powered && r.associated) {
         LinkChangedData lc{};
         lc.down = 0;
@@ -998,6 +1096,52 @@ bool handle_ioctl(int /*fd*/, uint32_t cmd, uint64_t arg, Sys* out) {
     default:
       return false;
   }
+}
+
+void report_scan(const ScanEntry* entries, uint32_t count) {
+  if (!g_shared) return;
+  if (count > kMaxScan) count = kMaxScan;
+  {
+    shm::Hold hold(g_shared->lock);
+    // Strongest first, one entry per network name.
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+      const ScanEntry& e = entries[i];
+      if (e.ssid_len == 0 || e.ssid_len > 32) continue;
+      uint32_t k = 0;
+      for (; k < n; ++k)
+        if (g_shared->scans[k].ssid_len == e.ssid_len && !memcmp(g_shared->scans[k].ssid, e.ssid, e.ssid_len)) break;
+      if (k < n) {
+        if (e.rssi > g_shared->scans[k].rssi) g_shared->scans[k] = e;
+        continue;
+      }
+      g_shared->scans[n++] = e;
+    }
+    std::sort(g_shared->scans, g_shared->scans + n,
+              [](const ScanEntry& a, const ScanEntry& b) { return a.rssi > b.rssi; });
+    g_shared->scan_count = n;
+    g_shared->scan_index = 0;
+    push_80211_event_locked(kEvtScanDone);
+  }
+  shm::futex_wake_all(&g_shared->event_seq);
+}
+
+int take_request(uint32_t* seen, JoinRequest* join, int64_t timeout_ns) {
+  if (!g_shared) return 0;
+  uint32_t now = g_shared->req_seq.load(std::memory_order_acquire);
+  if (now == *seen) {
+    shm::wait(&g_shared->req_seq, *seen, timeout_ns);
+    now = g_shared->req_seq.load(std::memory_order_acquire);
+    if (now == *seen) return 0;
+  }
+  *seen = now;
+  shm::Hold hold(g_shared->lock);
+  int kind = static_cast<int>(g_shared->req_kind);
+  if (kind == 2) {
+    *join = g_shared->join;
+    memset(&g_shared->join, 0, sizeof g_shared->join);  // the key stays in memory no longer
+  }
+  return kind;
 }
 
 void before_fork() {
