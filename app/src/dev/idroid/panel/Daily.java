@@ -206,7 +206,7 @@ final class Daily {
      * turned on, while it is new.
      */
     static boolean ownKernel(Context c) {
-        return prefs(c).getBoolean(OWN_KERNEL, false);
+        return prefs(c).getBoolean(OWN_KERNEL, true);
     }
 
     static void setOwnKernel(Context c, boolean on) {

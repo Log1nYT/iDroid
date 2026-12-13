@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include "acm.h"
 #include "battery.h"
 #include "commpage.h"
 #include "gpu.h"
@@ -695,6 +696,37 @@ void add_smc() {
   g_nodes.push_back(std::move(n));
 }
 
+// The credential manager's service (kernel/acm.h), which the SEP's driver publishes on the
+// phone: LocalAuthentication finds it by class and opens its user client. Below IOResources.
+void add_credential_manager() {
+  int parent = -1;
+  uint64_t top = 0;
+  for (size_t i = 0; i < g_nodes.size(); ++i) {
+    if (conforms(g_nodes[i], "AppleCredentialManager")) return;
+    if (parent < 0 && g_nodes[i].cls == "IOResources") parent = static_cast<int>(i);
+    if (g_nodes[i].id > top) top = g_nodes[i].id;
+  }
+  if (parent < 0) return;
+  auto str = [](const char* s) {
+    Value v;
+    v.t = Value::kString;
+    v.s = s;
+    return v;
+  };
+  Node n;
+  n.name = n.cls = "AppleCredentialManager";
+  n.chain = {"AppleCredentialManager", "IOService", "IORegistryEntry", "OSObject"};
+  n.id = top + 1;
+  n.planes = 1;
+  n.props.t = Value::kDict;
+  n.props.dict = {{"IOClass", str("AppleCredentialManager")},
+                  {"IOProviderClass", str("IOResources")},
+                  {"IOUserClientClass", str("AppleCredentialManagerUserClient")}};
+  n.parent = parent;
+  g_nodes[parent].children.push_back(static_cast<int>(g_nodes.size()));
+  g_nodes.push_back(std::move(n));
+}
+
 // What the actuator's driver publishes when the actuator's firmware runs. The audio server
 // starts its haptic server (com.apple.audio.hapticd) at the first match of this class and not
 // before, so without the service every haptic ends at a connection nobody accepts. The
@@ -849,6 +881,7 @@ void load() {
   add_network_stack();
   add_smc();
   add_haptics();
+  add_credential_manager();
   ILOG(kLoad, "IOKit registry: %zu nodes", g_nodes.size());
 }
 
@@ -2937,6 +2970,27 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           const uint8_t command = static_cast<uint8_t>(inband[kCommand]);
           obytes[kResult] = command == kGetKeyFromIndex ? kKeyIndexRangeError : kKeyNotFound;
         }
+      } else if (cls == "AppleCredentialManager") {
+        // Selector 0's structure out is inband, or at ool_output past 4096 bytes.
+        const bool to_ool = ool_addr && ool_out;
+        std::vector<uint8_t> buf(to_ool ? (ool_out > 16384 ? 16384 : ool_out) : inband_out);
+        size_t n = buf.size();
+        out.ret = acm::method(selector, reinterpret_cast<const uint8_t*>(inband.data()), inband.size(),
+                              buf.data(), &n, oscal.data(), scalar_out);
+        if (out.ret) {
+          ILOG(kMissing, "AppleCredentialManager command %#x -> %#x",
+               inband.size() > 4 ? static_cast<uint8_t>(inband[4]) : 0u, out.ret);
+          return true;
+        }
+        if (to_ool) {
+          if (n && !vm::range_in_guest(ool_addr, n)) { out.ret = kIOReturnBadArgument; return true; }
+          memcpy(reinterpret_cast<void*>(ool_addr), buf.data(), n);
+          ool_written = n;
+          inband_out = 0;
+        } else {
+          inband_out = static_cast<uint32_t>(n);
+          obytes.assign(buf.begin(), buf.begin() + n);
+        }
       } else if (cls == "AppleKeyStore" && selector == 7 && scalar_out >= 1) {
         // aks_get_lock_state(handle) -> keybag state bits: locked 1, no passcode set 2,
         // has been unlocked since boot 4. A phone without a passcode: its keybag is open
@@ -3039,6 +3093,9 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
   (void)kIOReturnNoDevice;
 }
 
-void init() { g_latest_motion = shm::make<LatestMotion>(); }
+void init() {
+  g_latest_motion = shm::make<LatestMotion>();
+  acm::init();
+}
 
 }  // namespace idroid::iokit
