@@ -3070,6 +3070,40 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         // has been unlocked since boot 4. A phone without a passcode: its keybag is open
         // from boot on (what waits for "first unlock" goes ahead).
         oscal[0] = 2 | 4;
+      } else if (cls == "AppleKeyStore" && (selector == 17 || selector == 35 || selector == 31)) {
+        // aks_get_device_state (17), its extended form (35) and aks_get_configuration (31):
+        // DER, a SET of SEQUENCE { UTF8String key, INTEGER value }. An empty answer reads as
+        // every field 0, and a lock state of 0 is "unlocked, with a passcode": Settings then
+        // asks for a passcode nobody set. Here, as for selector 7: no passcode, unlocked since
+        // boot (ss 6), lock state "disabled" (sls 3), no failed attempts or backoff.
+        static const std::pair<const char*, uint8_t> kState[] = {
+            {"sb", 0}, {"sr", 0}, {"ss", 6}, {"sas", 0}, {"sfa", 0},
+            {"sgs", 0}, {"sls", 3}, {"sgpe", 0}, {"srcd", 0}};
+        static const std::pair<const char*, uint8_t> kConfig[] = {
+            {"bd", 0}, {"gp", 0}, {"mua", 10}};
+        std::vector<uint8_t> der = {0x31, 0};
+        auto put = [&der](const char* key, uint8_t value) {
+          const size_t kl = strlen(key);
+          der.insert(der.end(), {0x30, static_cast<uint8_t>(kl + 5), 0x0c, static_cast<uint8_t>(kl)});
+          der.insert(der.end(), key, key + kl);
+          der.insert(der.end(), {0x02, 0x01, value});
+        };
+        if (selector == 31) for (auto& kv : kConfig) put(kv.first, kv.second);
+        else for (auto& kv : kState) put(kv.first, kv.second);
+        der[1] = static_cast<uint8_t>(der.size() - 2);
+        if (ool_addr && ool_out) {
+          if (ool_out < der.size() || !vm::range_in_guest(ool_addr, der.size())) {
+            out.ret = kIOReturnNoSpace;
+            return true;
+          }
+          memcpy(reinterpret_cast<void*>(ool_addr), der.data(), der.size());
+          ool_written = der.size();
+          inband_out = 0;
+        } else {
+          if (inband_out < der.size()) { out.ret = kIOReturnNoSpace; return true; }
+          inband_out = static_cast<uint32_t>(der.size());
+          obytes = der;
+        }
       } else if (cls == "AppleKeyStore" && selector == 10 && !inband.empty() && inband.size() <= 64) {
         // aks_wrap_key(key, class, handle) -> wrapped key, class. On the phone the keybag's
         // class keys live in the SEP and wrap with AES; there is no SEP here, and nothing
