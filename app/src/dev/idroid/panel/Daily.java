@@ -77,11 +77,12 @@ final class Daily {
 
     /**
      * Face ID on iOS's own lock screen (FaceIdLink, guest/faceid): iOS keeps its lock screen,
-     * which the phone's face unlock (or its PIN) puts away. Off unless turned on; takes effect
-     * at the next start of iOS.
+     * which the phone's face unlock (or its PIN) puts away. On unless turned off (where the phone
+     * has a screen lock to fall back on: GuestFiles, FaceLock); takes effect at the next start
+     * of iOS.
      */
     static boolean iosFaceId(Context c) {
-        return prefs(c).getBoolean(IOS_FACE_ID, false);
+        return prefs(c).getBoolean(IOS_FACE_ID, true);
     }
 
     static void setIosFaceId(Context c, boolean on) {

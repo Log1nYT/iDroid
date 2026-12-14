@@ -320,8 +320,8 @@
     <string name="daily_lock">Face unlock</string>
     <string name="daily_lock_on">On: Daily OS asks for your face or the phone\'s PIN when you come back</string>
     <string name="daily_lock_no_screen_lock">Set a screen lock (PIN, pattern or password) in Android\'s settings first</string>
-    <string name="daily_ios_face_id">Face ID on iOS\'s lock screen (experimental)</string>
-    <string name="daily_ios_face_id_on">On: iOS\'s own lock screen shows, and your face or the phone\'s PIN puts it away. Tap the screen to try again (after the next start of iOS)</string>
+    <string name="daily_ios_face_id">Face ID on iOS\'s lock screen</string>
+    <string name="daily_ios_face_id_on">On (the default): iOS\'s own lock screen shows, and your face or the phone\'s PIN puts it away. Tap the screen to try again (after the next start of iOS)</string>
     <string name="daily_lock_after">Lock</string>
     <string name="daily_lock_after_0">Every time you leave, and when the screen turns off</string>
     <string name="daily_lock_after_1">After 1 minute away, or when the screen turns off</string>

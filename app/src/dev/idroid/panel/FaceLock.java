@@ -81,7 +81,10 @@ final class FaceLock extends LinearLayout {
         addView(retry);
         setOnClickListener(v -> { if (ios) ask(); });
         FaceIdLink.listen(iosLocked -> {
-            if (iosLocked && ios && here && !locked) cover();
+            if (!iosLocked || !ios || !here || locked) return;
+            cover();
+            PowerManager pm = activity.getSystemService(PowerManager.class);
+            if (pm == null || pm.isInteractive()) post(this::ask);
         });
     }
 

@@ -28,6 +28,7 @@ final class FaceIdLink {
         void iosLocked(boolean locked);
     }
 
+    private static final String TAG = "DailyFaceId";
     private static final long PENDING_MS = 60_000;
     private static Thread thread;
     private static volatile OutputStream out;
@@ -39,7 +40,7 @@ final class FaceIdLink {
     private FaceIdLink() { }
 
     static synchronized void start(Context c, File root) {
-        if (thread != null || !Daily.iosFaceId(c)) return;
+        if (thread != null || !Daily.iosFaceId(c) || !FaceLock.secure(c)) return;
         final File socket = new File(root, "private/var/mobile/idroid-faceid.sock");
         thread = new Thread(() -> loop(socket), "FaceIdLink");
         thread.setDaemon(true);
@@ -61,6 +62,7 @@ final class FaceIdLink {
     /** The phone's face unlock matched: put iOS's lock screen away, now or when it is up. */
     static void unlock() {
         pendingUntil = SystemClock.elapsedRealtime() + PENDING_MS;
+        android.util.Log.i(TAG, "face matched: " + (out == null ? "no library to tell" : iosLocked ? "unlocking iOS" : "kept for iOS's lock screen"));
         if (iosLocked) send('U');
     }
 
@@ -86,12 +88,14 @@ final class FaceIdLink {
     }
 
     private static void loop(File socket) {
+        int missing = 0;
         while (true) {
             if (socket.exists()) {
                 try (LocalSocket s = new LocalSocket()) {
                     s.connect(new LocalSocketAddress(socket.getPath(), LocalSocketAddress.Namespace.FILESYSTEM));
                     InputStream in = s.getInputStream();
                     out = s.getOutputStream();
+                    android.util.Log.i(TAG, "SpringBoard's Face ID library answers");
                     int prev = -1;
                     for (int b; (b = in.read()) >= 0; ) {
                         if (prev == 'S' && (b == '0' || b == '1')) state(b == '1');
@@ -100,8 +104,12 @@ final class FaceIdLink {
                 } catch (IOException e) {
                     // iOS stopped, or SpringBoard is not up yet: tried again below.
                 } finally {
+                    if (out != null) android.util.Log.i(TAG, "SpringBoard's Face ID library went away");
                     out = null;
                 }
+            } else if (++missing == 30) {
+                // A minute with no socket: SpringBoard has not loaded the library (or iOS is off).
+                android.util.Log.w(TAG, "no Face ID library in SpringBoard after 60 s (" + socket + ")");
             }
             try {
                 Thread.sleep(2000);
@@ -112,6 +120,7 @@ final class FaceIdLink {
     }
 
     private static void state(boolean locked) {
+        android.util.Log.i(TAG, locked ? "iOS's lock screen is up" : "iOS's lock screen is away");
         iosLocked = locked;
         if (!locked) pendingUntil = 0;
         else if (SystemClock.elapsedRealtime() < pendingUntil) {

@@ -278,7 +278,7 @@ final class GuestFiles {
         boolean calls = Daily.iosCalls(c) && new File(root, "usr/libexec/idroid-calls").isFile();
         boolean location = Daily.iosLocation(c) && new File(root, "usr/libexec/idroid-location").isFile();
         boolean sms = Daily.iosSms(c) && new File(root, "usr/libexec/idroid-sms").isFile();
-        boolean faceId = Daily.iosFaceId(c) && new File(root, FACE_ID_LIB.substring(1)).isFile();
+        boolean faceId = Daily.iosFaceId(c) && FaceLock.secure(c) && new File(root, FACE_ID_LIB.substring(1)).isFile();
         lockScreen(root, faceId);
         try {
             Object doc = Bplist.read(readAll(cache));
