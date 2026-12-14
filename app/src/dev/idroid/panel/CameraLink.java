@@ -92,6 +92,16 @@ final class CameraLink implements Closeable {
     private android.util.Range<Integer> fps;
     /** The zoom Daily OS's provider's ultra-wide stream is filled at (ultraWide), else null. */
     private Float zoom;
+    /**
+     * The client the running preview's frames go to: the one that opened the camera, or the
+     * one it was handed to when iOS's camera switched lenses (handOver) without a reopen.
+     */
+    private volatile Client feed;
+    /** How long a let-go camera stays open for a client that asks for the same stream again. */
+    private static final long RELEASE_GRACE_MS = 700;
+    /** The zoom ramp between lenses: steps, one a frame at 30 frames a second. */
+    private static final int ZOOM_STEPS = 6;
+    private int zoomRamp;
 
     /** The link while it listens, for yieldCamera. */
     private static volatile CameraLink instance;
@@ -181,7 +191,7 @@ final class CameraLink implements Closeable {
             activity.runOnUiThread(() -> {
                 if (closed || current != active) return;
                 if (activity.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-                    handler.post(() -> open(active));
+                    handler.post(() -> { if (!handOver(active)) open(active); });
                 else activity.requestPermissions(new String[]{Manifest.permission.CAMERA}, REQUEST);
             });
             if (pendingStill) handler.post(() -> captureStill(active));
@@ -207,7 +217,7 @@ final class CameraLink implements Closeable {
                     wasCurrent = (current == finishing);
                     if (wasCurrent) current = null;
                 }
-                if (wasCurrent) handler.post(() -> releaseCameraIf(finishing));
+                if (wasCurrent) handler.postDelayed(() -> releaseCameraIf(finishing), RELEASE_GRACE_MS);
             }
         }
     }
@@ -453,6 +463,8 @@ final class CameraLink implements Closeable {
             if (preview == null) preview = previewSize(activity, sizes);
             if (preview == null) preview = still;
             zoom = client.lens == 1 ? ultraWide(activity) : null;
+            zoomRamp++;
+            feed = client;
             previewShot = false;
             reader = makeReader(client, out, preview, 0);
             if (!still.equals(preview))
@@ -468,14 +480,9 @@ final class CameraLink implements Closeable {
     /** The running preview at the lens its client now asks for (tag 2 again): no reopen. */
     private void applyLens(Client client) {
         if (closed || current != client || activeClient != client || camera == null || session == null) return;
-        zoom = client.lens == 1 ? ultraWide(activity) : null;
-        try {
-            session.setRepeatingRequest(request(CameraDevice.TEMPLATE_PREVIEW, reader.getSurface()), null, handler);
-            Log.w("iDroidCamera", "Lens " + client.lens + " zoom " + zoom);
-        } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
-            Log.w("iDroidCamera", "Lens change failed, reopening", e);
-            open(client);
-        }
+        Float target = client.lens == 1 ? ultraWide(activity) : null;
+        Log.w("iDroidCamera", "Lens " + client.lens + " zoom " + target);
+        rampZoom(zoom == null ? 1f : zoom, target == null ? 1f : target, target);
     }
 
     private void configureSession(Client client) throws CameraAccessException {
@@ -538,7 +545,9 @@ final class CameraLink implements Closeable {
             }
 
             @Override public void onImageAvailable(ImageReader source) {
-                if (current != client || (source != reader && source != stillReader)) return;
+                // Frames go to whichever stream has the camera now (feed, handOver).
+                final Client target = feed;
+                if (target == null || current != target || (source != reader && source != stillReader)) return;
                 if (tag == 1 && free() < 0) return;
                 final int slot;
                 try (Image image = tag == 1 ? source.acquireNextImage() : source.acquireLatestImage()) {
@@ -559,8 +568,8 @@ final class CameraLink implements Closeable {
                 busy[slot] = true;
                 final byte[] send = frames[slot];
                 sender.post(() -> {
-                    try { out.write(send); }
-                    catch (IOException e) { disconnect(client.socket); }
+                    try { target.socket.getOutputStream().write(send); }
+                    catch (IOException e) { disconnect(target.socket); }
                     handler.post(() -> {
                         busy[slot] = false;
                         if (tag == 1) onImageAvailable(source);
@@ -654,11 +663,73 @@ final class CameraLink implements Closeable {
     }
 
     private void releaseCameraIf(Client owner) {
-        if (activeClient == owner) releaseCamera();
+        if (activeClient == owner && current != owner) releaseCamera();
+    }
+
+    /**
+     * iOS's camera switching lenses (0.5x and 1x) starts a new stream, which used to close the
+     * Android camera and open it again: a second of black and a jump. Where the camera that
+     * is still open (RELEASE_GRACE_MS) gives the same facing, size and rate, its frames go to
+     * the new stream instead, and only the zoom moves, in a short ramp (rampZoom). Camera thread.
+     */
+    private boolean handOver(Client client) {
+        Client old = activeClient;
+        if (closed || current != client || old == null || old == client || camera == null || session == null
+                || reader == null || old.front != client.front || client.wantWidth == 0
+                || old.wantFps != client.wantFps || old.wantWidth != client.wantWidth
+                || old.wantHeight != client.wantHeight) return false;
+        final OutputStream out;
+        try { out = client.socket.getOutputStream(); } catch (IOException e) { return false; }
+        ImageReader still = stillReader != null ? stillReader : reader;
+        boolean swap = copyRotation == 90 || copyRotation == 270;
+        ByteBuffer dimensions = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN);
+        for (ImageReader src : new ImageReader[]{reader, still})
+            dimensions.putInt(swap ? src.getHeight() : src.getWidth()).putInt(swap ? src.getWidth() : src.getHeight());
+        byte[] header = dimensions.array();
+        // The sizes first, on the thread that writes the frames, then the frames.
+        sender.post(() -> {
+            try { out.write(header); } catch (IOException e) { disconnect(client.socket); }
+        });
+        activeClient = client;
+        feed = client;
+        Float target = client.lens == 1 ? ultraWide(activity) : null;
+        Log.w("iDroidCamera", "Camera handed to a new stream, lens " + client.lens + " zoom " + target);
+        rampZoom(zoom == null ? 1f : zoom, target == null ? 1f : target, target);
+        return true;
+    }
+
+    /** The preview's zoom from `from` to `to` over ZOOM_STEPS frames; `last` is what stays. */
+    private void rampZoom(float from, float to, Float last) {
+        int ramp = ++zoomRamp;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || from == to) {
+            zoom = last;
+            repeat();
+            return;
+        }
+        for (int i = 1; i <= ZOOM_STEPS; i++) {
+            final int step = i;
+            handler.postDelayed(() -> {
+                if (ramp != zoomRamp || closed || session == null) return;
+                float t = step / (float) ZOOM_STEPS;
+                t = t * t * (3 - 2 * t);  // ease in and out
+                zoom = step == ZOOM_STEPS ? last : from + (to - from) * t;
+                repeat();
+            }, 33L * (i - 1));
+        }
+    }
+
+    private void repeat() {
+        try {
+            session.setRepeatingRequest(request(CameraDevice.TEMPLATE_PREVIEW, reader.getSurface()), null, handler);
+        } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
+            Log.w("iDroidCamera", "Zoom change failed", e);
+        }
     }
 
     private void releaseCamera() {
         activeClient = null;
+        feed = null;
+        zoomRamp++;
         if (session != null) { session.close(); session = null; }
         if (camera != null) { camera.close(); camera = null; }
         if (reader != null) { reader.close(); reader = null; }

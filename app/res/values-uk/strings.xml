@@ -225,8 +225,11 @@
     <string name="daily_hz60">Економія батареї: 60 Гц</string>
     <string name="daily_hz60_on">Увімкнено: iOS малює не більше 60 кадрів на секунду, менше гріється й довше тримає заряд (після наступного запуску iOS)</string>
     <string name="daily_hz60_off">Вимкнено: iOS малює з найвищою частотою екрана</string>
+    <string name="daily_ios_sms">SMS в iOS</string>
+    <string name="daily_ios_sms_on">Програма «SMS» в iOS читає й надсилає SMS із SIM, нові приходять сповіщеннями (після наступного запуску iOS)</string>
+    <string name="daily_ios_sms_off">Вимкнено</string>
     <string name="daily_ios_calls">Дзвінки на екрані iOS</string>
-    <string name="daily_ios_calls_on">Власний екран дзвінка iOS, Недавні й Контакти (експериментально, після наступного запуску iOS)</string>
+    <string name="daily_ios_calls_on">Власний екран дзвінка iOS, Недавні й Контакти; якщо iOS не покаже дзвінок, відкриється екран Android (після наступного запуску iOS)</string>
     <string name="daily_ios_calls_off">Вимкнено: дзвінки на екрані дзвінка Daily OS</string>
 
     <!-- Дзвінки через телефонію Android (DialerActivity, CallActivity, CallService). -->

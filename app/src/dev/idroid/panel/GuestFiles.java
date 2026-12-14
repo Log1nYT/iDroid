@@ -259,6 +259,7 @@ final class GuestFiles {
     private static final String STATUSD_JOB = "/System/Library/LaunchDaemons/dev.idroid.statusd.plist",
             CALLS_JOB = "/System/Library/LaunchDaemons/dev.idroid.calls.plist",
             LOCATION_JOB = "/System/Library/LaunchDaemons/dev.idroid.location.plist",
+            SMS_JOB = "/System/Library/LaunchDaemons/dev.idroid.sms.plist",
             CALLSERVICESD = "com.apple.telephonyutilities.callservicesd";
 
     /**
@@ -276,6 +277,7 @@ final class GuestFiles {
         boolean bar = Daily.statusBar(c) && new File(root, "usr/libexec/idroid-statusd").isFile();
         boolean calls = Daily.iosCalls(c) && new File(root, "usr/libexec/idroid-calls").isFile();
         boolean location = Daily.iosLocation(c) && new File(root, "usr/libexec/idroid-location").isFile();
+        boolean sms = Daily.iosSms(c) && new File(root, "usr/libexec/idroid-sms").isFile();
         boolean faceId = Daily.iosFaceId(c) && new File(root, FACE_ID_LIB.substring(1)).isFile();
         lockScreen(root, faceId);
         try {
@@ -288,6 +290,7 @@ final class GuestFiles {
             boolean changed = put(jobs, STATUSD_JOB, bar ? job("dev.idroid.statusd", "/usr/libexec/idroid-statusd") : null);
             changed |= put(jobs, LOCATION_JOB, location ? job("dev.idroid.location", "/usr/libexec/idroid-location") : null);
             changed |= put(jobs, CALLS_JOB, calls ? job("dev.idroid.calls", "/usr/libexec/idroid-calls") : null);
+            changed |= put(jobs, SMS_JOB, sms ? job("dev.idroid.sms", "/usr/libexec/idroid-sms") : null);
             changed |= callService(top, new File(cache.getPath() + ".orig"), calls);
             changed |= faceIdLibrary(top, faceId);
             if (changed) {
@@ -303,6 +306,31 @@ final class GuestFiles {
             Log.w(TAG, "cannot register iDroid's optional daemons", e);
         }
         if (calls) installCallsApp(c, root);
+        if (sms) installApp(c, root, "assets/sms/", "dailysms", "sms-app-build");
+    }
+
+    /**
+     * An app of this project's for iOS (guest/sms's Daily SMS) through the installer daemon's
+     * inbox, once for each build of the package, as installCallsApp does.
+     */
+    @SuppressWarnings("deprecation")
+    private static void installApp(Context c, File root, String assets, String name, String key) {
+        long build;
+        try {
+            build = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return;
+        }
+        android.content.SharedPreferences p = c.getSharedPreferences("daily", Context.MODE_PRIVATE);
+        if (p.getLong(key, -1) == build) return;
+        File inbox = new File(root, "private/var/mobile/Media/iDroidInbox");
+        File part = new File(inbox, name + "-" + build + ".part");
+        if (copy(c, assets, new File(part, "Payload")) == 0) return;
+        if (!part.renameTo(new File(inbox, name + "-" + build))) {
+            Log.w(TAG, "cannot hand " + assets + " to the installer");
+            return;
+        }
+        p.edit().putLong(key, build).apply();
     }
 
     private static final String FACE_ID_LIB = "/usr/libexec/idroid-faceid.dylib", SPRINGBOARD = "com.apple.SpringBoard";

@@ -152,6 +152,7 @@ public final class MainActivity extends Activity {
     private void askForNotifications() {
         if (askForLocation()) return;  // one question at a time; the rest at the next start
         if (askForPhoneState()) return;
+        if (askForSms()) return;
         if (Build.VERSION.SDK_INT < 33 || !Daily.background(this)) return;
         if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
             return;
@@ -190,6 +191,20 @@ public final class MainActivity extends Activity {
         if (want.isEmpty()) return false;
         p.edit().putBoolean("asked-phone-state", true).apply();
         requestPermissions(want.toArray(new String[0]), 73);
+        return true;
+    }
+
+    /** The phone's SMS in iOS (SmsLink, Daily SMS): asked once. */
+    private boolean askForSms() {
+        if (!Daily.iosSms(this)) return false;
+        android.content.SharedPreferences p = getSharedPreferences("daily", MODE_PRIVATE);
+        if (p.getBoolean("asked-sms", false)) return false;
+        java.util.List<String> want = new java.util.ArrayList<>();
+        for (String permission : SmsLink.PERMISSIONS)
+            if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) want.add(permission);
+        if (want.isEmpty()) return false;
+        p.edit().putBoolean("asked-sms", true).apply();
+        requestPermissions(want.toArray(new String[0]), 75);
         return true;
     }
 
@@ -554,6 +569,7 @@ public final class MainActivity extends Activity {
                     Priorities.start(app);
                     FaceIdLink.start(app, new java.io.File(app.getFilesDir(), "root"));
                     CallLink.start(app, new java.io.File(app.getFilesDir(), "root"));
+                    SmsLink.start(app, new java.io.File(app.getFilesDir(), "root"));
                 }
             }
             if (homeReady != null) homeReady.start();  // after the boot: a new one has removed what the last said

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Daily SMS and idroid-sms: out of the sandbox, to reach the Android app's socket. The
+     daemon posts notifications in the app's name, as a system service may; the entitlement
+     names are a best reading, unverified on iOS 27. ikernel verifies nothing (codesign.cpp). -->
+<plist version="1.0">
+<dict>
+  <key>application-identifier</key><string>dev.idroid.dailysms</string>
+  <key>platform-application</key><true/>
+  <key>com.apple.private.security.no-sandbox</key><true/>
+  <key>com.apple.private.usernotifications.bundle-identifiers</key><array><string>dev.idroid.dailysms</string></array>
+  <key>com.apple.private.usernotifications.app-bundle-identifiers</key><array><string>dev.idroid.dailysms</string></array>
+</dict>
+</plist>

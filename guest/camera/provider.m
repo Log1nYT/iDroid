@@ -422,6 +422,19 @@ static int set(CFTypeRef o, CFStringRef k, CFTypeRef v) {
     pthread_mutex_unlock(&state->lock);
     return err;
   }
+  // What iOS's camera sets on a stream, the first few hundred times (stderr, in the guest's
+  // log): how it asks for zoom, so that the telephoto lens can follow it.
+  {
+    static int logged;
+    if (logged < 300) {
+      logged++;
+      const char *name = [(NSString *)k UTF8String];
+      if (v && [(id)v respondsToSelector:@selector(floatValue)])
+        fprintf(stderr, "camera-provider set %s = %g\n", name ? name : "?", (double)[(NSNumber *)v floatValue]);
+      else
+        fprintf(stderr, "camera-provider set %s\n", name ? name : "?");
+    }
+  }
   id old = nil;
   pthread_mutex_lock(&state->lock);
   if (!state->properties)

@@ -118,6 +118,7 @@ __attribute__((objc_root_class))
 - (id)autorelease;
 - (void)dealloc;
 - (id)mutableCopy;
+- (BOOL)respondsToSelector:(SEL)sel;
 @end
 typedef struct {
   unsigned long state;
@@ -131,6 +132,7 @@ typedef struct {
 @interface NSString : NSObject
 - (BOOL)isEqualToString:(NSString *)other;
 - (BOOL)hasPrefix:(NSString *)prefix;
+- (const char *)UTF8String;
 @end
 @interface NSNumber : NSObject
 + (id)numberWithInt:(int)n;

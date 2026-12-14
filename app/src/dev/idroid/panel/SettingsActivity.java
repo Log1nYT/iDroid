@@ -306,6 +306,17 @@ public final class SettingsActivity extends Activity {
             Daily.setIosCalls(this, !iosCalls);
             go(Page.MAIN);
         });
+        boolean iosSms = Daily.iosSms(this);
+        row(g, getString(R.string.daily_ios_sms), getString(iosSms ? R.string.daily_ios_sms_on : R.string.daily_ios_sms_off), v -> {
+            Daily.setIosSms(this, !iosSms);
+            if (!iosSms) {
+                java.util.List<String> want = new java.util.ArrayList<>();
+                for (String permission : SmsLink.PERMISSIONS)
+                    if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) want.add(permission);
+                if (!want.isEmpty()) requestPermissions(want.toArray(new String[0]), 75);
+            }
+            go(Page.MAIN);
+        });
         boolean camera60 = Daily.camera60(this);
         row(g, getString(R.string.daily_camera60), getString(camera60 ? R.string.daily_camera60_on : R.string.daily_camera60_off), v -> {
             Daily.setCamera60(this, !camera60);
