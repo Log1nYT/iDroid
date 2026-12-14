@@ -55,6 +55,11 @@ int32_t method(uint32_t type, uint32_t selector, const std::vector<uint64_t>& in
                const std::string& struct_in, uint64_t struct_out_max, std::vector<uint64_t>& out,
                std::vector<uint8_t>& struct_out);
 
+// The camera service (cameracaptured) opened a camera stream in this process. Until it does,
+// its GPU calls are paced (see method): at boot it builds the pipelines of its image
+// processing ahead of any capture, about 30 s of the GPU's time that the screen waited for.
+void camera_opened();
+
 // ---- shared events across processes (with a host) ------------------------------------------------
 //
 // reims-vgpu's kext hands a process's shared event to another through a port: a connection of

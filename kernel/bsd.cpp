@@ -28,6 +28,7 @@
 #include "bsd_lock.h"
 #include "bsd_fd.h"
 #include "commpage.h"
+#include "gpu.h"
 #include "hostlink.h"
 #include "iokit.h"
 #include "torch.h"
@@ -181,6 +182,7 @@ Sys open_camera(int flags, uint8_t stream) {
     close(fd);
     return Sys::fail(d::err(err));
   }
+  gpu::camera_opened();
   return host(fd);
 }
 

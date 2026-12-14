@@ -29,6 +29,8 @@ namespace idroid { extern char g_exe_path[1024]; }
 
 namespace idroid::gpu {
 namespace {
+// This program's pacing of its calls (pace_camera_prewarm): -1 unknown, 0 paced, 1 not paced.
+std::atomic<int> g_camera_state{-1};
 
 constexpr int32_t kIOReturnBadArgument = static_cast<int32_t>(0xE00002C2);
 constexpr int32_t kIOReturnUnsupported = static_cast<int32_t>(0xE00002C7);
@@ -548,6 +550,7 @@ void close(uint32_t type) {
 }
 
 void reset() {
+  g_camera_state.store(-1);
   std::lock_guard<std::mutex> hold(g_lock);
   g_opens = 0;
   g_window = 0;  // vm::reset dropped it
@@ -559,6 +562,7 @@ void reset() {
 }
 
 void reset_after_fork() {
+  g_camera_state.store(-1);
   // The parent's client is the parent's: its connections are only closed here, which ends
   // nothing while the parent holds them, and its window's range is free again.
   new (&g_lock) std::mutex();
@@ -579,6 +583,32 @@ void reset_after_fork() {
   if (g_window) vm::release(g_window, g_record.region_size);
   g_window = 0;
   g_opens = 0;
+}
+
+namespace {
+// cameracaptured, until a camera stream is open: its boot-time prewarm (compute pipelines of
+// the ISP's post-processing and style engine) ran at 200-1300 calls a second for about 30 s and
+// held backboardd's completions back (4 frames on the screen in 37 s). A short sleep before
+// each call leaves the GPU to the screen; the prewarm still finishes, slower and cooler. The
+// completion wait (0x107) is not paced: it is a sleep already.
+constexpr long kPrewarmPaceNs = 8 * 1000 * 1000;
+
+void pace_camera_prewarm(uint32_t selector) {
+  int state = g_camera_state.load(std::memory_order_relaxed);
+  if (state < 0) {
+    state = strcmp(idroid::g_exe_path, "/usr/libexec/cameracaptured") ? 1 : 0;
+    int expect = -1;
+    if (!g_camera_state.compare_exchange_strong(expect, state)) state = expect;
+    if (state == 0) logf("gpu: pacing the camera service's prewarm until a camera opens");
+  }
+  if (state != 0 || selector == 0x107) return;
+  struct timespec pause{0, kPrewarmPaceNs};
+  nanosleep(&pause, nullptr);
+}
+}  // namespace
+
+void camera_opened() {
+  if (g_camera_state.exchange(1) == 0) logf("gpu: a camera opened; the camera service's calls go at full speed");
 }
 
 int32_t method(uint32_t type, uint32_t selector, const std::vector<uint64_t>& in,
@@ -609,6 +639,7 @@ int32_t method(uint32_t type, uint32_t selector, const std::vector<uint64_t>& in
       std::lock_guard<std::mutex> hold(g_lock);
       if (g_opens == 0) return kIOReturnNotOpen;
     }
+    pace_camera_prewarm(selector);
     if (!log_on(Log::kFrames)) return host_method(selector, in, struct_in, struct_out_max, out, struct_out);
     // --log frames: once a second while this process calls, how many calls of the bundle's
     // went to the host and how long they took from here (the wait for completions apart: it
