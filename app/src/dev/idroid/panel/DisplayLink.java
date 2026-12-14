@@ -2,7 +2,11 @@
 
 package dev.idroid.panel;
 
+import android.os.Build;
+import android.view.Display;
 import android.view.Surface;
+import android.view.SurfaceControl;
+import android.view.SurfaceView;
 
 /**
  * The panel's pictures with no copy (app/jni/display.c, kernel/display_link.h): the buffers the
@@ -29,9 +33,39 @@ final class DisplayLink {
 
     /** The surface the layer lies on, or null when there is none. */
     static synchronized void surface(PanelView view, Surface surface) {
+        surface(view, view, surface);
+    }
+
+    /**
+     * The same, with the view's own SurfaceControl (Android 14 and later): the layer is made
+     * its child, so its frames and the view's go to the screen in one transaction and the
+     * library learns from the commit when each frame was shown (paces the next by it).
+     */
+    static synchronized void surface(PanelView view, SurfaceView holder, Surface surface) {
         if (!LOADED || (surface == null && owner != view)) return;
         owner = surface == null ? null : view;
-        setSurface(surface);
+        SurfaceControl control = null;
+        if (surface != null && holder != null && Build.VERSION.SDK_INT >= 34) {
+            SurfaceControl sc = holder.getSurfaceControl();
+            if (sc != null && sc.isValid()) control = sc;
+        }
+        setSurface(surface, control);
+    }
+
+    /**
+     * A fling on the panel begins (true) or has ended (false). While it runs, the layer takes
+     * each frame up to half a refresh late rather than show it a refresh later, so a scroll
+     * that iOS animates from the fling does not skip frames. Android 12 and later.
+     */
+    static synchronized void fling(PanelView view, boolean on) {
+        if (view != owner || Build.VERSION.SDK_INT < 31) return;
+        Display display = on ? view.getDisplay() : null;
+        long slackNs = 0;
+        if (display != null) {
+            float hz = Math.max(60f, display.getRefreshRate());
+            slackNs = Math.round(1e9 / hz) / 2;
+        }
+        setFling(slackNs);
     }
 
     /** The panel's rectangle on that surface, and whether the panel is on. */
@@ -72,7 +106,9 @@ final class DisplayLink {
         if (view == owner) setFrameRate(hz);
     }
 
-    private static native void setSurface(Surface surface);
+    private static native void setSurface(Surface surface, SurfaceControl control);
+
+    private static native void setFling(long slackNs);
 
     private static native void setFrameRate(float hz);
 
