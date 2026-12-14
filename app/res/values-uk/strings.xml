@@ -228,6 +228,9 @@
     <string name="daily_ios_sms">SMS в iOS</string>
     <string name="daily_ios_sms_on">Програма «SMS» в iOS читає й надсилає SMS із SIM, нові приходять сповіщеннями (після наступного запуску iOS)</string>
     <string name="daily_ios_sms_off">Вимкнено</string>
+    <string name="daily_synced_layer">Синхронний шар зображення</string>
+    <string name="daily_synced_layer_on">Зображення iOS і вікно виводяться разом (після наступного запуску iOS). Вимкніть, якщо частини екрана мерехтять</string>
+    <string name="daily_synced_layer_off">Вимкнено: зображення виводиться окремо</string>
     <string name="daily_ios_calls">Дзвінки на екрані iOS</string>
     <string name="daily_ios_calls_on">Власний екран дзвінка iOS, Недавні й Контакти; якщо iOS не покаже дзвінок, відкриється екран Android (після наступного запуску iOS)</string>
     <string name="daily_ios_calls_off">Вимкнено: дзвінки на екрані дзвінка Daily OS</string>

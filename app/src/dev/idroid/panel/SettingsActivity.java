@@ -317,6 +317,11 @@ public final class SettingsActivity extends Activity {
             }
             go(Page.MAIN);
         });
+        boolean syncedLayer = Daily.syncedLayer(this);
+        row(g, getString(R.string.daily_synced_layer), getString(syncedLayer ? R.string.daily_synced_layer_on : R.string.daily_synced_layer_off), v -> {
+            Daily.setSyncedLayer(this, !syncedLayer);
+            go(Page.MAIN);
+        });
         boolean camera60 = Daily.camera60(this);
         row(g, getString(R.string.daily_camera60), getString(camera60 ? R.string.daily_camera60_on : R.string.daily_camera60_off), v -> {
             Daily.setCamera60(this, !camera60);

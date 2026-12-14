@@ -262,6 +262,9 @@
     <string name="daily_ios_sms">SMS in iOS</string>
     <string name="daily_ios_sms_on">The SMS app in iOS reads and sends the SIM\'s messages, new ones as notifications (after the next start of iOS)</string>
     <string name="daily_ios_sms_off">Off</string>
+    <string name="daily_synced_layer">Synced picture layer</string>
+    <string name="daily_synced_layer_on">iOS\'s picture and the window go to the screen together (after the next start of iOS). Turn off if parts of the screen flicker</string>
+    <string name="daily_synced_layer_off">Off: the picture goes on the surface alone</string>
     <string name="daily_ios_calls">Calls on the iOS screen</string>
     <string name="daily_ios_calls_on">iOS\'s own call screen, Recents and Contacts; Android\'s screen opens for a call iOS does not show (after the next start of iOS)</string>
     <string name="daily_ios_calls_off">Off: calls show on the Daily OS call screen</string>

@@ -45,7 +45,7 @@ final class DisplayLink {
         if (!LOADED || (surface == null && owner != view)) return;
         owner = surface == null ? null : view;
         SurfaceControl control = null;
-        if (surface != null && holder != null && Build.VERSION.SDK_INT >= 34) {
+        if (surface != null && holder != null && Build.VERSION.SDK_INT >= 34 && Daily.syncedLayer(view.getContext())) {
             SurfaceControl sc = holder.getSurfaceControl();
             if (sc != null && sc.isValid()) control = sc;
         }

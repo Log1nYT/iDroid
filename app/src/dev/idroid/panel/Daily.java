@@ -17,7 +17,7 @@ final class Daily {
     private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin",
             STATUS_BAR = "status-bar", ISLAND = "island", IOS_CALLS = "ios-calls", CAMERA_60 = "camera-60",
             FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay", GPU_COMPRESSED = "gpu-compressed", HZ_60 = "hz-60", LIGHT_GRAPHICS = "light-graphics", OWN_KERNEL = "own-kernel", DIAGNOSTICS = "diagnostics", UI_FIRST = "ui-first", IOS_FACE_ID = "ios-face-id", WIFI = "wifi",
-            IOS_LOCATION = "ios-location", PRECISE_LOCATION = "precise-location", IOS_SMS = "ios-sms";
+            IOS_LOCATION = "ios-location", PRECISE_LOCATION = "precise-location", IOS_SMS = "ios-sms", SYNCED_LAYER = "synced-layer";
     /** The activity alias that answers Android's Home intent (AndroidManifest.xml). */
     static final String HOME_ALIAS = "dev.idroid.panel.HomeAlias";
 
@@ -168,6 +168,20 @@ final class Daily {
 
     static void setIosSms(Context c, boolean on) {
         prefs(c).edit().putBoolean(IOS_SMS, on).apply();
+    }
+
+    /**
+     * The GPU's layer as a child of the panel's own SurfaceControl (Android 14 and later), shown
+     * in one transaction with the view (DisplayLink.surface). Off: the layer goes on the
+     * surface alone, as on older Android. On unless turned off; a switch to try where parts of
+     * the screen flicker.
+     */
+    static boolean syncedLayer(Context c) {
+        return prefs(c).getBoolean(SYNCED_LAYER, true);
+    }
+
+    static void setSyncedLayer(Context c, boolean on) {
+        prefs(c).edit().putBoolean(SYNCED_LAYER, on).apply();
     }
 
     static boolean iosCalls(Context c) {

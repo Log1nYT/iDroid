@@ -71,8 +71,10 @@ final class Gpu {
 
         static TurnipMode current(Context c) {
             // Daily OS: until a mode is chosen, compressed pictures where Daily's earlier switch
-            // left them on (Daily.gpuCompressed, on by default: fewer stalls on the Adreno 740).
-            TurnipMode fallback = Daily.gpuCompressed(c) ? UBWC_HINT : SAFE;
+            // left them on (Daily.gpuCompressed, on by default: fewer stalls on the Adreno 740),
+            // without the flag hint since 0.6.6: the hint is the firmware's guess, and a guess
+            // the display's reader does not share shows as parts of the screen flickering.
+            TurnipMode fallback = Daily.gpuCompressed(c) ? UBWC : SAFE;
             String saved = c.getSharedPreferences("panel", Context.MODE_PRIVATE).getString(PREF, fallback.name());
             try { return valueOf(saved); }
             catch (IllegalArgumentException e) { return fallback; }
