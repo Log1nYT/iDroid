@@ -591,7 +591,12 @@ namespace {
 // held backboardd's completions back (4 frames on the screen in 37 s). A short sleep before
 // each call leaves the GPU to the screen; the prewarm still finishes, slower and cooler. The
 // completion wait (0x107) is not paced: it is a sleep already.
+// 0.6.2's logs: at 8 ms a call it still sent about 80 command buffers a second for the whole
+// session without ever opening a camera, so backboardd waited seconds for its completions and
+// apps such as Telegram dropped to 8-28 frames a second. Its submits (0x105) now wait 200 ms
+// each, which leaves it about 5 a second until a camera opens.
 constexpr long kPrewarmPaceNs = 8 * 1000 * 1000;
+constexpr long kPrewarmSubmitPaceNs = 200 * 1000 * 1000;
 
 void pace_camera_prewarm(uint32_t selector) {
   int state = g_camera_state.load(std::memory_order_relaxed);
@@ -602,8 +607,10 @@ void pace_camera_prewarm(uint32_t selector) {
     if (state == 0) logf("gpu: pacing the camera service's prewarm until a camera opens");
   }
   if (state != 0 || selector == 0x107) return;
-  struct timespec pause{0, kPrewarmPaceNs};
-  nanosleep(&pause, nullptr);
+  struct timespec pause{0, selector == 0x105 ? kPrewarmSubmitPaceNs : kPrewarmPaceNs};
+  while (nanosleep(&pause, &pause) && errno == EINTR) {
+    if (g_camera_state.load(std::memory_order_relaxed) != 0) break;
+  }
 }
 }  // namespace
 
