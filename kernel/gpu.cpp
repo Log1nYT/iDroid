@@ -7,7 +7,10 @@
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
+#include <linux/futex.h>
+#include <stdint.h>
 #include <sys/mman.h>
+#include <sys/syscall.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -30,7 +33,9 @@ namespace idroid { extern char g_exe_path[1024]; }
 namespace idroid::gpu {
 namespace {
 // This program's pacing of its calls (pace_camera_prewarm): -1 unknown, 0 paced, 1 not paced.
+// A futex word as well: held submits wait on 0.
 std::atomic<int> g_camera_state{-1};
+static_assert(sizeof(std::atomic<int>) == sizeof(int), "the camera state is a futex word");
 
 constexpr int32_t kIOReturnBadArgument = static_cast<int32_t>(0xE00002C2);
 constexpr int32_t kIOReturnUnsupported = static_cast<int32_t>(0xE00002C7);
@@ -593,10 +598,16 @@ namespace {
 // completion wait (0x107) is not paced: it is a sleep already.
 // 0.6.2's logs: at 8 ms a call it still sent about 80 command buffers a second for the whole
 // session without ever opening a camera, so backboardd waited seconds for its completions and
-// apps such as Telegram dropped to 8-28 frames a second. Its submits (0x105) now wait 200 ms
-// each, which leaves it about 5 a second until a camera opens.
+// apps such as Telegram dropped to 8-28 frames a second. Its submits (0x105) waited 200 ms
+// each, which left it about 5 a second until a camera opens.
+// 0.6.2's and 0.7.1's gpu-host logs: either way it took about 9.8 s of the host's time in about
+// 115 s with no camera open, three times what backboardd took for the whole screen (3.0 s), and
+// the same at 80 submits a second as at 6: each later submit carried more work. So a submit now
+// waits until a camera opens, up to 2 s at a time (a futex on the state, which camera_opened
+// wakes at once), so that the thread making that work waits too, where it is the one that
+// submits (the next gpu-host log's total for cameracaptured says whether it is).
 constexpr long kPrewarmPaceNs = 8 * 1000 * 1000;
-constexpr long kPrewarmSubmitPaceNs = 200 * 1000 * 1000;
+constexpr long kPrewarmSubmitHoldNs = 2000 * 1000 * 1000L;
 
 void pace_camera_prewarm(uint32_t selector) {
   int state = g_camera_state.load(std::memory_order_relaxed);
@@ -607,7 +618,13 @@ void pace_camera_prewarm(uint32_t selector) {
     if (state == 0) logf("gpu: pacing the camera service's prewarm until a camera opens");
   }
   if (state != 0 || selector == 0x107) return;
-  struct timespec pause{0, selector == 0x105 ? kPrewarmSubmitPaceNs : kPrewarmPaceNs};
+  if (selector == 0x105) {
+    // Until camera_opened sets the state (it wakes this), or the time is up.
+    struct timespec hold{kPrewarmSubmitHoldNs / 1000000000L, kPrewarmSubmitHoldNs % 1000000000L};
+    syscall(SYS_futex, reinterpret_cast<int*>(&g_camera_state), FUTEX_WAIT_PRIVATE, 0, &hold, nullptr, 0);
+    return;
+  }
+  struct timespec pause{0, kPrewarmPaceNs};
   while (nanosleep(&pause, &pause) && errno == EINTR) {
     if (g_camera_state.load(std::memory_order_relaxed) != 0) break;
   }
@@ -615,7 +632,10 @@ void pace_camera_prewarm(uint32_t selector) {
 }  // namespace
 
 void camera_opened() {
-  if (g_camera_state.exchange(1) == 0) logf("gpu: a camera opened; the camera service's calls go at full speed");
+  if (g_camera_state.exchange(1) == 0) {
+    syscall(SYS_futex, reinterpret_cast<int*>(&g_camera_state), FUTEX_WAKE_PRIVATE, INT32_MAX, nullptr, nullptr, 0);
+    logf("gpu: a camera opened; the camera service's calls go at full speed");
+  }
 }
 
 int32_t method(uint32_t type, uint32_t selector, const std::vector<uint64_t>& in,

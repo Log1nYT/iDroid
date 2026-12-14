@@ -463,6 +463,16 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::st
       Props p = *props;
       if (!layout(p)) {
         create_failed("no layout", p, kIOReturnBadArgument);
+        // What the creator gave for each plane, before any of it was derived: what the next
+        // look at a layout no alignment takes starts from.
+        if (g_fails_logged.load() <= 4)
+          for (uint32_t i = 0; i < props->plane_count && i < 4; ++i) {
+            const Plane& pl = props->planes[i];
+            logf("ikernel:   plane %u given: %llux%llu offset %#llx bpr %llu size %#llx bpe %u elem %ux%u", i,
+                 (unsigned long long)pl.width, (unsigned long long)pl.height, (unsigned long long)pl.offset,
+                 (unsigned long long)pl.bytes_per_row, (unsigned long long)pl.size, pl.bytes_per_element,
+                 pl.element_width, pl.element_height);
+          }
         return kIOReturnBadArgument;
       }
       uint32_t id = 0;
