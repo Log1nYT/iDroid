@@ -83,6 +83,8 @@ bool assumed_identity();
 // (debugging: OS_ACTIVITY_DT_MODE=1 sends os_log to stderr, which the trap log shows).
 extern const char* g_guest_env[16];
 extern int g_nguest_env;
+extern const char* g_program_env[8];  // --program-env NAME:VAR=VALUE, for the program NAME only
+extern int g_nprogram_env;
 // --refresh HZ, as the variable Core Animation reads its display's beat from (null: none):
 // added to the environment of every program.
 extern const char* g_panel_env;

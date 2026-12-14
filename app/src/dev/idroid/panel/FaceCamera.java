@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The phone's front camera for face recognition (FaceScan, FaceEnrollActivity): 640x480
+ * The phone's front camera for face recognition (FaceScan, FaceEnroller): 640x480
  * frames, turned upright for the phone's current rotation, as a 480x640 (or 640x480) bitmap
  * on the camera's own thread, at most every minGapMs. Optionally a preview surface as well.
  */

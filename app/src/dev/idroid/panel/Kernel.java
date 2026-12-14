@@ -124,6 +124,13 @@ final class Kernel {
             cmd.add("--guest-env");
             cmd.add("CA_DISABLE_ASYNCHRONOUS=1");
         }
+        // Face set-up in iOS's own Settings (guest/faceprefs), on its "Face ID & Passcode" page:
+        // its library in Settings alone, not in every program as a --guest-env would be.
+        if (device.ios() && ikernel.equals(own.getPath()) && Daily.iosFaceId(c)
+                && new File(home, "root" + GuestFiles.FACE_PREFS_LIB).isFile()) {  // the official ikernel has no --program-env
+            cmd.add("--program-env");
+            cmd.add("Preferences:DYLD_INSERT_LIBRARIES=" + GuestFiles.FACE_PREFS_LIB);
+        }
         if (override == null && port != PanelLink.PORT) {
             cmd.add("--panel-port");
             cmd.add(String.valueOf(port));

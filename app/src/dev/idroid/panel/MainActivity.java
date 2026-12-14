@@ -154,6 +154,7 @@ public final class MainActivity extends Activity {
         if (askForPhoneState()) return;
         if (askForSms()) return;
         if (askForCalls()) return;
+        if (askForCamera()) return;
         if (Build.VERSION.SDK_INT < 33 || !Daily.background(this)) return;
         if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
             return;
@@ -232,6 +233,18 @@ public final class MainActivity extends Activity {
         if (p.getBoolean("asked-dialer", false) || Calls.isDefaultDialer(this)) return false;
         p.edit().putBoolean("asked-dialer", true).apply();
         return Calls.requestDefaultDialer(this) != null;
+    }
+
+    /** The front camera for iOS's face unlock (FaceLink, FaceScan): asked once. */
+    private boolean askForCamera() {
+        if (!Daily.iosFaceId(this)) return false;
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            return false;
+        android.content.SharedPreferences p = getSharedPreferences("daily", MODE_PRIVATE);
+        if (p.getBoolean("asked-camera", false)) return false;
+        p.edit().putBoolean("asked-camera", true).apply();
+        requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 77);
+        return true;
     }
 
     private void handleQuickActions(android.content.Intent intent) {
@@ -596,6 +609,7 @@ public final class MainActivity extends Activity {
                     FaceIdLink.start(app, new java.io.File(app.getFilesDir(), "root"));
                     CallLink.start(app, new java.io.File(app.getFilesDir(), "root"));
                     SmsLink.start(app, new java.io.File(app.getFilesDir(), "root"));
+                    FaceLink.start(app, new java.io.File(app.getFilesDir(), "root"));
                 }
             }
             if (homeReady != null) homeReady.start();  // after the boot: a new one has removed what the last said

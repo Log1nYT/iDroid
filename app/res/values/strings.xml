@@ -361,22 +361,10 @@
     <string name="exit_launch">Kernel launch failed</string>
     <string name="exit_status">Guest exited after %1$d s (status %2$d)\nLast log category (may be unrelated) — %3$s</string>
     <string-array name="exit_categories"><item>unknown</item><item>guest breakpoint</item><item>panic</item><item>abort</item><item>exit</item></string-array>
-    <string name="face_camera">Face recognition with the camera</string>
-    <string name="face_camera_off">Not set up: tap to set up your face. iOS\'s lock screen then opens when the front camera sees you</string>
-    <string name="face_camera_on">Set up: the front camera looks for your face on iOS\'s lock screen. Tap to set it up again or remove it</string>
-    <string name="face_camera_again">Set up again</string>
-    <string name="face_camera_forget">Remove my face</string>
+    <string name="face_scan_camera">Camera busy. Tap to look again</string>
+    <string name="face_scan_not_set">Set up your face in Settings</string>
+    <string name="face_scan_hold">Hold the screen for the phone\'s PIN</string>
     <string name="face_scan_looking">Looking for your face…</string>
-    <string name="face_scan_no_face">No face seen. Tap to try again</string>
-    <string name="face_scan_no_match">Face not recognized. Tap to try again</string>
-    <string name="face_enroll_title">Set up your face</string>
-    <string name="face_enroll_hint">Keep your face in the circle and turn your head slowly in a circle</string>
-    <string name="face_enroll_no_face">Move your face into the circle</string>
-    <string name="face_enroll_closer">Move a little closer</string>
-    <string name="face_enroll_timeout">It took too long. Let\'s start again: turn your head slowly</string>
-    <string name="face_enroll_done">Done. Your face is set up</string>
-    <string name="face_enroll_save_failed">Your face could not be saved. Try again</string>
-    <string name="face_enroll_no_camera">Daily OS needs the camera to set up your face</string>
-    <string name="face_enroll_camera_failed">The camera did not work: %1$s</string>
-    <string name="face_enroll_cancel">Cancel</string>
+    <string name="face_scan_no_face">No face seen. Tap to look again</string>
+    <string name="face_scan_no_match">Not recognized. Tap to look again</string>
 </resources>

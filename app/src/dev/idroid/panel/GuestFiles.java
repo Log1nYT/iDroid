@@ -334,6 +334,8 @@ final class GuestFiles {
     }
 
     private static final String FACE_ID_LIB = "/usr/libexec/idroid-faceid.dylib", SPRINGBOARD = "com.apple.SpringBoard";
+    /** Face set-up in iOS's Settings (guest/faceprefs), which Kernel puts in Settings alone. */
+    static final String FACE_PREFS_LIB = "/usr/libexec/idroid-faceprefs.dylib";
 
     /**
      * Face ID's library (guest/faceid) in SpringBoard: DYLD_INSERT_LIBRARIES in the

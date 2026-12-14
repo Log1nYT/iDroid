@@ -117,11 +117,6 @@
             android:taskAffinity="io.github.log1nyt.dailyos.settings"
             android:screenOrientation="portrait" />
         <activity
-            android:name=".FaceEnrollActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Idroid"
-            android:screenOrientation="portrait" />
-        <activity
             android:name=".SetupActivity"
             android:exported="false"
             android:theme="@style/Theme.Idroid"
