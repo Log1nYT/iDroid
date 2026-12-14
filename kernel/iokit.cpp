@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <new>
 #include <string>
@@ -2874,7 +2875,8 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       const bool frame_call = !log_on(Log::kTrap) &&
                               ((cls == "IOMobileFramebufferShim" && selector >= 4 && selector <= 6) ||
                                (cls == "IOSurfaceRoot" && selector == 58));
-      if (log_on(Log::kMissing) && !gpu_call && !frame_call) {
+      if (log_on(Log::kMissing) && !gpu_call && !frame_call &&
+          log_sample((uint64_t)std::hash<std::string>{}(cls) * 131 + selector * 7 + cn.type)) {
         char hex[400] = {};
         uint32_t n = rq.size > 24 + 120 ? 120 : rq.size - 24;
         for (uint32_t k = 0; k < n; ++k) snprintf(hex + 3 * k, 4, "%02x ", rq.body[k]);

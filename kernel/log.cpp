@@ -76,6 +76,17 @@ void vlogf(const char* fmt, va_list ap) {
   (void)ignored;
 }
 
+bool log_sample(uint64_t key) {
+  // A small table of counters, by hash; two kinds that share a slot share a budget, which only
+  // makes either quieter. Racy increments miscount a line now and then, which is harmless.
+  static uint32_t counts[1024];
+  key ^= key >> 33;
+  key *= 0xff51afd7ed558ccdULL;
+  key ^= key >> 33;
+  uint32_t n = ++counts[key & 1023];
+  return n <= 16 || (n & 1023) == 0;
+}
+
 void logf(const char* fmt, ...) {
   va_list ap;
   va_start(ap, fmt);

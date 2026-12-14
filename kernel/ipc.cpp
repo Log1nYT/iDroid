@@ -775,7 +775,8 @@ void kill_port(uint32_t id, bool wake_self) {
   Port& p = g->ports[id];
   if (!p.used || !p.alive) return;
   if (p.owner_task >= 0) owner_unlink(id);
-  if (log_on(Log::kMissing) && p.srights > 1 && !p.pd_notify && p.recv_task >= 0) {
+  if (log_on(Log::kMissing) && p.srights > 1 && !p.pd_notify && p.recv_task >= 0 &&
+      log_sample(0x706f7274ULL + (p.srights > 20))) {
     logf("ikernel: port %u dies with %d send rights (receiver pid %d)", id, p.srights,
          g->tasks[p.recv_task].pid);
     if (p.srights > 20) {
@@ -2561,7 +2562,8 @@ uint64_t mach_msg(trap::Ctx& c, const MsgArgs& a) {
         uint8_t right;
         if (!copyin(a.remote, remote_disp, &dest_id, &right) || !dest_id || dest_id == kDead) {
           Entry* de = entry(a.remote);
-          ILOG(kMissing, "ikernel: pid %d send id %#x to %#x: invalid dest (%s, was port %u)",
+          if (log_on(Log::kMissing) && log_sample(0x64657374ULL ^ ((uint64_t)a.id << 20) ^ (uint64_t)g->tasks[g_task].pid))
+          logf("ikernel: pid %d send id %#x to %#x: invalid dest (%s, was port %u)",
                g->tasks[g_task].pid, a.id, a.remote,
                !de ? "no such name" : de->dead_urefs ? "dead name" : "no send right",
                de ? de->was_port : 0);

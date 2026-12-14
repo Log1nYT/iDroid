@@ -496,7 +496,7 @@ int32_t method(uint32_t selector, const std::vector<uint64_t>& in, const std::st
       *reinterpret_cast<uint8_t*>(l.addr + kStDisplayable) = 1;
       word(l, kStSeed)->store(1);
       reply(p, id, l, struct_out);
-      ILOG(kMissing, "IOSurface create id %u %llux%llu fmt %#x planes %u size %#llx at %#llx", id,
+      if (::idroid::log_on(::idroid::Log::kMissing) && ::idroid::log_sample(0x696f73ULL ^ ((uint64_t)p.width << 32) ^ ((uint64_t)p.height << 8) ^ p.pixel_format)) ::idroid::logf("IOSurface create id %u %llux%llu fmt %#x planes %u size %#llx at %#llx", id,
            (unsigned long long)p.width, (unsigned long long)p.height, p.pixel_format, p.plane_count,
            (unsigned long long)p.alloc_size, (unsigned long long)l.addr);
       return 0;

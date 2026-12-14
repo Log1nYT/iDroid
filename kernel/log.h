@@ -34,6 +34,11 @@ void log_init();
 bool is_log_file(int fd, const char* path = nullptr);
 inline bool log_on(Log l) { return (g_log_mask & static_cast<uint32_t>(l)) != 0; }
 
+// Diagnostics' lines that repeat many times a second (a call the compositor makes each frame,
+// a message to a port that died): true for the first 16 of a kind, then one in 1024, so a log
+// that is on does not slow the system it describes. `key` names the kind (a hash of its parts).
+bool log_sample(uint64_t key);
+
 void logf(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 void vlogf(const char* fmt, va_list ap);
 [[noreturn]] void fatal(const char* fmt, ...) __attribute__((format(printf, 1, 2)));

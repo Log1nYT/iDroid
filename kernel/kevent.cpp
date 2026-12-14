@@ -715,7 +715,7 @@ int apply(int kq, const Kev& c) {
         break;
       }
       default:
-        ILOG(kMissing, "kevent filter %d ident %llu: registered, never fires", c.filter,
+        if (::idroid::log_on(::idroid::Log::kMissing) && ::idroid::log_sample(0x6b65ULL + (uint64_t)(int64_t)c.filter)) ::idroid::logf("kevent filter %d ident %llu: registered, never fires", c.filter,
              (unsigned long long)c.ident);
         break;
     }
@@ -1122,7 +1122,7 @@ int apply_workloop(int kq, const Kev& c) {
     if (c.fflags & NOTE_WL_IGNORE_ESTALE) return 0;
     uint64_t cur;
     memcpy(&cur, reinterpret_cast<void*>(c.ext[1]), 8);
-    ILOG(kMissing, "workloop %#llx stale: ident %#llx fflags %#x have %#llx want %#llx mask %#llx",
+    if (::idroid::log_on(::idroid::Log::kMissing) && ::idroid::log_sample(0x776cULL ^ q.wl_id)) ::idroid::logf("workloop %#llx stale: ident %#llx fflags %#x have %#llx want %#llx mask %#llx",
          (unsigned long long)q.wl_id, (unsigned long long)c.ident, c.fflags, (unsigned long long)cur,
          (unsigned long long)c.ext[3], (unsigned long long)c.ext[2]);
     return 70;  // ESTALE
