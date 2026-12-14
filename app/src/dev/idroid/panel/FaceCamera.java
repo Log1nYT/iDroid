@@ -51,6 +51,8 @@ final class FaceCamera {
     private CameraCaptureSession session;
     private ImageReader reader;
     private volatile boolean busy, closed;
+    private boolean opening;      // openCamera was called and no callback came yet (camera thread)
+    private Runnable afterClose;  // runs on the main thread once the camera is let go
     private long last;
     private int rotation;
     private int[] argb;
@@ -98,24 +100,36 @@ final class FaceCamera {
             rotation = uprightRotation(sensor, display);
             reader = ImageReader.newInstance(W, H, ImageFormat.YUV_420_888, 2);
             reader.setOnImageAvailableListener(this::onImage, handler);
+            opening = true;
             cm.openCamera(id, new CameraDevice.StateCallback() {
                 @Override
                 public void onOpened(CameraDevice d) {
-                    if (closed) { d.close(); return; }
+                    opening = false;
                     device = d;
+                    if (closed) { d.close(); return; }  // onClosed lets the thread go
                     startSession();
                 }
 
                 @Override
                 public void onDisconnected(CameraDevice d) {
+                    opening = false;
+                    device = d;
                     d.close();
                     if (!closed) frames.failed("camera taken");
                 }
 
                 @Override
                 public void onError(CameraDevice d, int error) {
+                    opening = false;
+                    device = d;
                     d.close();
                     if (!closed) frames.failed("camera error " + error);
+                }
+
+                @Override
+                public void onClosed(CameraDevice d) {
+                    device = null;
+                    if (closed) release();
                 }
             }, handler);
         } catch (CameraAccessException | RuntimeException e) {
@@ -217,19 +231,38 @@ final class FaceCamera {
     }
 
     void close() {
+        close(null);
+    }
+
+    /**
+     * Lets the camera go; then (on the main thread) runs after, once the camera is closed for
+     * real, so that what comes next (the phone's own face unlock, iOS's camera) can open it.
+     */
+    void close(Runnable after) {
         closed = true;
         Handler h = handler;
-        if (h == null) return;
+        if (h == null) {
+            if (after != null) new Handler(android.os.Looper.getMainLooper()).post(after);
+            return;
+        }
         h.post(() -> {
+            afterClose = after;
             try {
                 if (session != null) session.close();
             } catch (RuntimeException ignored) { }
-            if (device != null) device.close();
-            if (reader != null) reader.close();
             session = null;
-            device = null;
-            reader = null;
-            thread.quitSafely();
+            if (device != null) device.close();  // onClosed releases the rest
+            else if (!opening) release();         // never opened, or already closed
         });
+    }
+
+    // Camera thread: the camera is closed; the reader and the thread go, and afterClose runs.
+    private void release() {
+        if (reader != null) reader.close();
+        reader = null;
+        Runnable after = afterClose;
+        afterClose = null;
+        if (thread != null) thread.quitSafely();
+        if (after != null) new Handler(android.os.Looper.getMainLooper()).post(after);
     }
 }

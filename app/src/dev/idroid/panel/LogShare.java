@@ -51,7 +51,9 @@ final class LogShare {
             text(out, "device.txt", "Collected " + new Date() + "\n\n" + SettingsActivity.device(c) + "\n" + listing(home));
             for (String name : LOGS) tail(out, name, new File(home, name), LOG_TAIL);
             for (String name : SETTINGS) tail(out, name, new File(home, name), LOG_TAIL);
-            logcat(out);
+            logcat(out, "logcat.txt");
+            logcat(out, "logcat-daily.txt", "-s", "DailyFace:V", "DailyFaceCamera:V", "DailyFaceId:V",
+                    "AndroidRuntime:E", "BiometricPrompt:V", "BiometricService:V", "FaceService:V");
             for (String d : CRASH_DIRS) crashReports(out, new File(home, d));
         }
         return zip;
@@ -120,12 +122,14 @@ final class LogShare {
     }
 
     /** This app's own log lines (an app reads no one else's), the last LOGCAT_TAIL bytes of them. */
-    private static void logcat(ZipOutputStream out) throws IOException {
+    private static void logcat(ZipOutputStream out, String name, String... filter) throws IOException {
         Process p;
         try {
-            p = new ProcessBuilder("logcat", "-d", "-v", "threadtime").redirectErrorStream(true).start();
+            java.util.List<String> cmd = new java.util.ArrayList<>(Arrays.asList("logcat", "-d", "-v", "threadtime"));
+            cmd.addAll(Arrays.asList(filter));
+            p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
         } catch (IOException e) {
-            text(out, "logcat.txt", "logcat did not start: " + e + "\n");
+            text(out, name, "logcat did not start: " + e + "\n");
             return;
         }
         // Read it all, keeping the end: a ring of LOGCAT_TAIL bytes.
@@ -142,7 +146,7 @@ final class LogShare {
         } finally {
             p.destroy();
         }
-        out.putNextEntry(new ZipEntry("logcat.txt"));
+        out.putNextEntry(new ZipEntry(name));
         if (total <= ring.length) out.write(ring, 0, (int) total);
         else {
             int at = (int) (total % ring.length);

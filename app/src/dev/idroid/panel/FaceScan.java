@@ -35,7 +35,7 @@ final class FaceScan {
     private FaceCamera camera;
     private long until;
     private int hits;
-    private boolean sawFace, done;
+    private volatile boolean sawFace, done;
 
     private FaceScan(Context c, Result r) {
         context = c.getApplicationContext();
@@ -57,6 +57,8 @@ final class FaceScan {
             }
         });
         s.camera.open();
+        // Also when no frame comes at all (a camera that opens and shows nothing).
+        s.main.postDelayed(() -> s.finish(false, !s.sawFace, "time"), TIME_MS + 1500);
         return s;
     }
 
@@ -110,19 +112,18 @@ final class FaceScan {
         }
     }
 
-    private void finish(boolean matched, boolean noFace, String why) {
+    private synchronized void finish(boolean matched, boolean noFace, String why) {
         if (done) return;
         done = true;
-        camera.close();
         Log.i(TAG, matched ? "face matched" : "no match: " + why);
-        main.post(() -> {
+        camera.close(() -> {  // the camera is free again before anything else asks for it
             if (matched) result.matched();
             else result.missed(noFace, why);
         });
     }
 
     /** Stops the look early: the app went away. Nothing is reported. */
-    void cancel() {
+    synchronized void cancel() {
         done = true;
         camera.close();
     }

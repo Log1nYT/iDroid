@@ -3,9 +3,7 @@
 package dev.idroid.panel;
 
 import android.content.Context;
-import android.net.LocalServerSocket;
 import android.net.LocalSocket;
-import android.net.LocalSocketAddress;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -80,23 +78,17 @@ final class CallLink {
     }
 
     private static void serve(File socket) {
-        socket.getParentFile().mkdirs();
-        socket.delete();
-        LocalSocket bound = new LocalSocket();
-        LocalServerSocket server;
-        try {
-            bound.bind(new LocalSocketAddress(socket.getPath(), LocalSocketAddress.Namespace.FILESYSTEM));
-            socket.setReadable(true, false);
-            socket.setWritable(true, false);
-            server = new LocalServerSocket(bound.getFileDescriptor());
-        } catch (IOException e) {
-            Log.w(TAG, "calls' link: cannot listen at " + socket, e);
-            return;
-        }
+        GuestListener listener = new GuestListener(socket, "calls' link");
         while (true) {
-            try (LocalSocket s = server.accept()) {
-                out = s.getOutputStream();
-                read(s.getInputStream());
+            LocalSocket s;
+            try {
+                s = listener.accept();
+            } catch (InterruptedException e) {
+                return;
+            }
+            try (LocalSocket c = s) {
+                out = c.getOutputStream();
+                read(c.getInputStream());
             } catch (IOException e) {
                 Log.i(TAG, "calls' link closed: " + e.getMessage());
             }

@@ -6,9 +6,7 @@ import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
-import android.net.LocalServerSocket;
 import android.net.LocalSocket;
-import android.net.LocalSocketAddress;
 import android.net.Uri;
 import android.provider.ContactsContract;
 import android.provider.Telephony;
@@ -60,32 +58,17 @@ final class SmsLink {
     }
 
     private static void serve(File socket) {
-        File dir = socket.getParentFile();
-        dir.mkdirs();
-        dir.setReadable(true, false);
-        dir.setExecutable(true, false);
-        socket.delete();
-        LocalSocket bound = new LocalSocket();
-        LocalServerSocket server;
-        try {
-            bound.bind(new LocalSocketAddress(socket.getPath(), LocalSocketAddress.Namespace.FILESYSTEM));
-            socket.setReadable(true, false);
-            socket.setWritable(true, false);
-            server = new LocalServerSocket(bound.getFileDescriptor());
-        } catch (IOException e) {
-            Log.w(TAG, "SMS link: cannot listen at " + socket, e);
-            return;
-        }
+        GuestListener listener = new GuestListener(socket, "SMS link");
         while (true) {
+            LocalSocket s;
             try {
-                LocalSocket s = server.accept();
-                Thread t = new Thread(() -> handle(s), "SmsLink-peer");
-                t.setDaemon(true);
-                t.start();
-            } catch (IOException e) {
-                Log.w(TAG, "SMS link: " + e.getMessage());
-                try { Thread.sleep(1000); } catch (InterruptedException ie) { return; }
+                s = listener.accept();
+            } catch (InterruptedException e) {
+                return;
             }
+            Thread t = new Thread(() -> handle(s), "SmsLink-peer");
+            t.setDaemon(true);
+            t.start();
         }
     }
 
