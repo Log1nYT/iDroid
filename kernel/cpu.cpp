@@ -28,6 +28,9 @@ const char* const kBackground[] = {
     "mediastream.mstreamd", "deleted", "OTACrashCopier", "ReportCrash", "spindump",
     "tailspind", "dprivacyd", "parsecd", "proactived", "itunescloudd", "bookassetd",
     "appstorecomponentsd", "healthd", "rtcreportingd", "symptomsd-diag", "analyticsd",
+    "inputanalyticsd", "biomed", "geoanalyticsd", "wifianalyticsd", "aggregated",
+    "ckdiscretionaryd", "amsengagementd", "feedbackd", "translationd", "sociallayerd",
+    "searchd", "ScreenTimeAgent", "siriactionsd", "gamed", "dmd", "remindd",
 };
 
 std::atomic<bool> g_camera_held{false};

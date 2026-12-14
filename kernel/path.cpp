@@ -201,9 +201,56 @@ int publish_blob(int fd, const char* src, const char* dst) {
 
 }  // namespace
 
+// Android's SELinux policy denies hard links in app data. Outside the network cache
+// (which keeps shared blobs) a link becomes a copy that appears at dst in one step,
+// so the common "write a temporary file, link it into place, unlink the temporary"
+// pattern (Telegram's partial downloads, for one) keeps working. The two names are
+// then separate files, which only matters to code that writes through both.
+static int copy_into_place(const char* src, const char* dst) {
+  int in = open(src, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
+  if (in < 0) return errno;
+  struct stat st;
+  int bad = fstat(in, &st) ? errno : S_ISREG(st.st_mode) ? 0 : EPERM;
+  if (bad) {
+    int e = bad;
+    close(in);
+    return e;
+  }
+  char tmp[kMax + 48];
+  snprintf(tmp, sizeof tmp, "%s.idroid-link.%d", dst, gettid());
+  int out = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, st.st_mode & 0777);
+  if (out < 0) { int e = errno; close(in); return e; }
+  int error = 0;
+  off_t left = st.st_size;
+  while (left > 0) {
+    ssize_t n = syscall(SYS_copy_file_range, in, nullptr, out, nullptr, static_cast<size_t>(left), 0u);
+    if (n < 0 && (errno == EXDEV || errno == ENOSYS || errno == EINVAL || errno == EOPNOTSUPP)) {
+      char buf[65536];
+      n = read(in, buf, sizeof buf);
+      if (n > 0 && write(out, buf, static_cast<size_t>(n)) != n) { error = errno ? errno : EIO; break; }
+    }
+    if (n < 0) { if (errno == EINTR) continue; error = errno; break; }
+    if (n == 0) break;
+    left -= n;
+  }
+  close(in);
+  if (close(out) && !error) error = errno;
+  if (!error && syscall(SYS_renameat2, AT_FDCWD, tmp, AT_FDCWD, dst, 1 /*RENAME_NOREPLACE*/))
+    error = errno;
+  if (error) unlink(tmp);
+  return error;
+}
+
 int link_fallback(const char* src, const char* dst, int error) {
   if (error != EACCES && error != EPERM) return error;
-  if (strncmp(src, g_root, g_root_len) || !network_cache_link(src, dst)) return error;
+  if (strncmp(src, g_root, g_root_len)) return error;
+  if (!network_cache_link(src, dst)) {
+    struct stat st;
+    if (!lstat(dst, &st)) return EEXIST;
+    int e = copy_into_place(src, dst);
+    if (log_on(Log::kPath) && log_sample(0x6c696e6bULL)) logf("link %s -> %s copied (%d)", src + g_root_len, dst + g_root_len, e);
+    return e;
+  }
   struct stat st;
   if (!lstat(dst, &st)) return EEXIST;
   int fd = open(src, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
