@@ -288,6 +288,19 @@ public final class SettingsActivity extends Activity {
             Daily.setStatusBar(this, !bar);
             go(Page.MAIN);
         });
+        boolean location = Daily.iosLocation(this);
+        row(g, getString(R.string.daily_location), getString(location ? R.string.daily_location_on : R.string.daily_off), v -> {
+            Daily.setIosLocation(this, !location);
+            go(Page.MAIN);
+        });
+        if (location) {
+            boolean precise = Daily.preciseLocation(this);
+            row(g, getString(R.string.daily_precise_location), getString(precise ? R.string.daily_precise_location_on : R.string.daily_precise_location_off), v -> {
+                Daily.setPreciseLocation(this, !precise);
+                LocationLink.settingsChanged();
+                go(Page.MAIN);
+            });
+        }
         boolean iosCalls = Daily.iosCalls(this);
         row(g, getString(R.string.daily_ios_calls), getString(iosCalls ? R.string.daily_ios_calls_on : R.string.daily_ios_calls_off), v -> {
             Daily.setIosCalls(this, !iosCalls);

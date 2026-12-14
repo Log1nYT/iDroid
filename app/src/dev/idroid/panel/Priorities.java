@@ -89,7 +89,8 @@ final class Priorities {
                 done.retainAll(seen);  // threads that ended: their numbers may come again
             }
             try {
-                Thread.sleep(EVERY_MS);
+                // New threads are rare with iOS off the screen: a slower look saves waking a core.
+                Thread.sleep(MainActivity.shown ? EVERY_MS : EVERY_MS * 5);
             } catch (InterruptedException e) {
                 return;
             }

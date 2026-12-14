@@ -229,6 +229,11 @@
     <string name="daily_vendor_detail">Allow auto-start and No restrictions for battery, so Android does not stop iOS</string>
 
     <string name="apps_pinned">iOS is pinned to the screen: unpin it first (swipe up and hold, or hold Back and Recents)</string>
+    <string name="daily_location">Location from Android</string>
+    <string name="daily_location_on">iOS apps get the phone\'s location (takes effect after a restart of iOS)</string>
+    <string name="daily_precise_location">Precise location (GPS)</string>
+    <string name="daily_precise_location_on">Satellite fixes every second: for navigation, uses more battery</string>
+    <string name="daily_precise_location_off">Wi‑Fi and cell towers every few seconds, and GPS when another app uses it: saves battery</string>
     <string name="daily_status_bar">Status bar from Android</string>
     <string name="daily_status_bar_on">Wi‑Fi, mobile network and Bluetooth in iOS\'s own status bar</string>
     <string name="daily_camera60">iOS camera: 60 fps and ultra-wide</string>

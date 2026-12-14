@@ -56,7 +56,8 @@ final class NetState {
                             out.flush();
                             last = line;
                         }
-                        Thread.sleep(2000);
+                        // Every 2 s while iOS is on the screen, every 15 s while it is not.
+                        Thread.sleep(MainActivity.shown ? 2000 : 15000);
                     }
                 } catch (IOException e) {
                     // iOS stopped, or the daemon is not up yet: tried again below.

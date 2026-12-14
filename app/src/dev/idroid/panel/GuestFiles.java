@@ -258,6 +258,7 @@ final class GuestFiles {
 
     private static final String STATUSD_JOB = "/System/Library/LaunchDaemons/dev.idroid.statusd.plist",
             CALLS_JOB = "/System/Library/LaunchDaemons/dev.idroid.calls.plist",
+            LOCATION_JOB = "/System/Library/LaunchDaemons/dev.idroid.location.plist",
             CALLSERVICESD = "com.apple.telephonyutilities.callservicesd";
 
     /**
@@ -274,6 +275,7 @@ final class GuestFiles {
         if (!cache.isFile()) return;
         boolean bar = Daily.statusBar(c) && new File(root, "usr/libexec/idroid-statusd").isFile();
         boolean calls = Daily.iosCalls(c) && new File(root, "usr/libexec/idroid-calls").isFile();
+        boolean location = Daily.iosLocation(c) && new File(root, "usr/libexec/idroid-location").isFile();
         boolean faceId = Daily.iosFaceId(c) && new File(root, FACE_ID_LIB.substring(1)).isFile();
         lockScreen(root, faceId);
         try {
@@ -284,6 +286,7 @@ final class GuestFiles {
             if (!(lds instanceof java.util.Map)) return;
             java.util.Map<String, Object> jobs = (java.util.Map<String, Object>) lds;
             boolean changed = put(jobs, STATUSD_JOB, bar ? job("dev.idroid.statusd", "/usr/libexec/idroid-statusd") : null);
+            changed |= put(jobs, LOCATION_JOB, location ? job("dev.idroid.location", "/usr/libexec/idroid-location") : null);
             changed |= put(jobs, CALLS_JOB, calls ? job("dev.idroid.calls", "/usr/libexec/idroid-calls") : null);
             changed |= callService(top, new File(cache.getPath() + ".orig"), calls);
             changed |= faceIdLibrary(top, faceId);

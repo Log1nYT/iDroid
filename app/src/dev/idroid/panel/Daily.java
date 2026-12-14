@@ -16,7 +16,8 @@ import android.content.pm.PackageManager;
 final class Daily {
     private static final String PREFS = "daily", BACKGROUND = "background", KEEP_SCREEN_ON = "keep-screen-on", PIN = "pin",
             STATUS_BAR = "status-bar", ISLAND = "island", IOS_CALLS = "ios-calls", CAMERA_60 = "camera-60",
-            FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay", GPU_COMPRESSED = "gpu-compressed", HZ_60 = "hz-60", LIGHT_GRAPHICS = "light-graphics", OWN_KERNEL = "own-kernel", DIAGNOSTICS = "diagnostics", UI_FIRST = "ui-first", IOS_FACE_ID = "ios-face-id", WIFI = "wifi";
+            FACE_LOCK = "face-lock", FACE_LOCK_DELAY = "face-lock-delay", GPU_COMPRESSED = "gpu-compressed", HZ_60 = "hz-60", LIGHT_GRAPHICS = "light-graphics", OWN_KERNEL = "own-kernel", DIAGNOSTICS = "diagnostics", UI_FIRST = "ui-first", IOS_FACE_ID = "ios-face-id", WIFI = "wifi",
+            IOS_LOCATION = "ios-location", PRECISE_LOCATION = "precise-location";
     /** The activity alias that answers Android's Home intent (AndroidManifest.xml). */
     static final String HOME_ALIAS = "dev.idroid.panel.HomeAlias";
 
@@ -127,6 +128,28 @@ final class Daily {
 
     static void setStatusBar(Context c, boolean on) {
         prefs(c).edit().putBoolean(STATUS_BAR, on).apply();
+    }
+
+    /** iOS's location comes from Android's (guest/location, LocationLink). On unless turned off. */
+    static boolean iosLocation(Context c) {
+        return prefs(c).getBoolean(IOS_LOCATION, true);
+    }
+
+    static void setIosLocation(Context c, boolean on) {
+        prefs(c).edit().putBoolean(IOS_LOCATION, on).apply();
+    }
+
+    /**
+     * The location iOS gets is satellite-precise (GPS, every second) rather than the battery-light
+     * one from Wi-Fi and cell towers (every few seconds), which also takes the GPS fixes other
+     * apps ask for. Off unless turned on.
+     */
+    static boolean preciseLocation(Context c) {
+        return prefs(c).getBoolean(PRECISE_LOCATION, false);
+    }
+
+    static void setPreciseLocation(Context c, boolean on) {
+        prefs(c).edit().putBoolean(PRECISE_LOCATION, on).apply();
     }
 
     /**

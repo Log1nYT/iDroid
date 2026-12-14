@@ -123,6 +123,8 @@ public final class MainActivity extends Activity {
 
     /** Whether the activity is on the screen, from its resume to its stop (a Home press pauses it first). */
     private boolean inFront;
+    /** iOS is on the phone's screen (this activity started): Android's side polls faster then. */
+    static volatile boolean shown;
 
     @Override
     protected void onNewIntent(android.content.Intent intent) {
@@ -473,6 +475,8 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         inFront = true;
+        shown = true;
+        LocationLink.resume(this, new java.io.File(getFilesDir(), "root"));
         if (Daily.keepScreenOn(this)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         resumed = true;
@@ -685,6 +689,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStop() {
         inFront = false;
+        shown = false;
+        LocationLink.pause();
         faceLock.away();
         if (island != null) island.stop();
         if (camera != null) { camera.close(); camera = null; }

@@ -195,6 +195,11 @@
     <string name="daily_vendor">Автозапуск і батарея (Xiaomi та інші)</string>
     <string name="daily_vendor_detail">Дозвольте автозапуск і «Без обмежень» для батареї, щоб Android не зупиняв iOS</string>
     <string name="apps_pinned">iOS закріплено на екрані: спершу відкріпіть (проведіть угору й затримайте або затисніть «Назад» і «Останні»)</string>
+    <string name="daily_location">Геолокація з Android</string>
+    <string name="daily_location_on">Програми iOS отримують місцезнаходження телефона (діє після перезапуску iOS)</string>
+    <string name="daily_precise_location">Точна геолокація (GPS)</string>
+    <string name="daily_precise_location_on">Супутники щосекунди: для навігації, витрачає більше батареї</string>
+    <string name="daily_precise_location_off">Wi‑Fi і вежі зв\'язку кожні кілька секунд, і GPS, коли ним користується інша програма: економить батарею</string>
     <string name="daily_status_bar">Рядок стану з Android</string>
     <string name="daily_status_bar_on">Wi‑Fi, мобільна мережа й Bluetooth у рядку стану самої iOS</string>
     <string name="daily_camera60">Камера iOS: 60 к/с і ширококутна</string>
