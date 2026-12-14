@@ -28,8 +28,12 @@ rm -rf "$O" && mkdir -p "$O/classes" "$O/dex" "$O/gen"
 "$BT/aapt2" compile --dir app/res -o "$O/res.zip"
 "$BT/aapt2" link --debug-mode -o "$O/base.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" \
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" "$O/res.zip"
-javac --release 8 -Xlint:-options -cp "$JAR" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
-"$BT/d8" --lib "$JAR" --min-api 26 --output "$O/dex" $(find "$O/classes" -name '*.class')
+# The camera face check's runtime and models (scripts/fetch-faceid-ml.sh), fetched when missing.
+FML=build/faceid-ml
+[ -d "$FML" ] || scripts/fetch-faceid-ml.sh
+FML_JARS="$(ls "$FML"/jars/*.jar | tr '\n' ':')"
+javac --release 8 -Xlint:-options -cp "$JAR:$FML_JARS" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
+"$BT/d8" --lib "$JAR" --min-api 26 --output "$O/dex" $(find "$O/classes" -name '*.class') "$FML"/jars/*.jar
 (cd "$O/dex" && zip -q -j ../base.apk classes.dex)
 mkdir -p "$O/lib/arm64-v8a"
 cp build/android/ikernel "$O/lib/arm64-v8a/libikernel.so"
@@ -41,6 +45,10 @@ CC="$NDK/toolchains/llvm/prebuilt/$(ls "$NDK/toolchains/llvm/prebuilt" | head -1
   -landroid -lnativewindow -llog -ldl
 "$CC" -O2 -Wall -Wextra -fPIE -pie -o "$O/lib/arm64-v8a/libidroidrelay.so" tools/display-relay.c
 (cd "$O" && zip -q base.apk lib/arm64-v8a/libikernel.so lib/arm64-v8a/libidroidpanel.so lib/arm64-v8a/libidroidrelay.so)
+cp "$FML/lib/arm64-v8a/libtensorflowlite_jni.so" "$O/lib/arm64-v8a/"
+mkdir -p "$O/assets/faceid"
+cp "$FML"/assets/faceid/*.tflite "$O/assets/faceid/"
+(cd "$O" && zip -q base.apk lib/arm64-v8a/libtensorflowlite_jni.so && zip -q -0 -r base.apk assets/faceid)
 # Hardware rendering, where it is built (scripts/build-gpu.sh; gpu/README.md): the GPU's
 # host, its library and the library's compile helper, programs named as libraries like
 # ikernel, without their debug information; and iOS's side, the Metal bundle, as assets
@@ -106,6 +114,10 @@ if command -v go >/dev/null; then
 else
   echo "build-apk.sh: no Go: the app cannot prepare a downloaded firmware"
 fi
+# The face check's licenses (TensorFlow Lite, MobileFaceNet).
+mkdir -p "$O/assets"
+cat "$FML/LICENSES.txt" >> "$O/assets/NOTICES.txt"
+(cd "$O" && zip -q base.apk assets/NOTICES.txt)
 # The licenses of Turnip and libadrenotools, where the package carries them (above).
 if [ -f "$O/lib/arm64-v8a/libvulkan_freedreno.so" ]; then
   mkdir -p "$O/assets"

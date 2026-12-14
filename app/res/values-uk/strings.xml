@@ -310,4 +310,22 @@
     <string name="rec_no_sound">Без звуку: мікрофон не дозволено</string>
     <string name="rec_saved">Збережено в галерею, Daily OS</string>
     <string name="rec_saved_file">Збережено: %1$s</string>
+    <string name="face_camera">Розпізнавання обличчя камерою</string>
+    <string name="face_camera_off">Не налаштовано: торкніться, щоб налаштувати обличчя. Тоді екран блокування iOS відкриватиметься, коли фронтальна камера вас побачить</string>
+    <string name="face_camera_on">Налаштовано: фронтальна камера шукає ваше обличчя на екрані блокування iOS. Торкніться, щоб налаштувати знову або видалити</string>
+    <string name="face_camera_again">Налаштувати знову</string>
+    <string name="face_camera_forget">Видалити моє обличчя</string>
+    <string name="face_scan_looking">Шукаю ваше обличчя…</string>
+    <string name="face_scan_no_face">Обличчя не видно. Торкніться, щоб спробувати ще раз</string>
+    <string name="face_scan_no_match">Обличчя не розпізнано. Торкніться, щоб спробувати ще раз</string>
+    <string name="face_enroll_title">Налаштування обличчя</string>
+    <string name="face_enroll_hint">Тримайте обличчя в колі й повільно поверніть голову по колу</string>
+    <string name="face_enroll_no_face">Наведіть обличчя в коло</string>
+    <string name="face_enroll_closer">Підійдіть трохи ближче</string>
+    <string name="face_enroll_timeout">Задовго. Почнімо знову: повільно повертайте голову</string>
+    <string name="face_enroll_done">Готово. Обличчя налаштовано</string>
+    <string name="face_enroll_save_failed">Не вдалося зберегти обличчя. Спробуйте ще раз</string>
+    <string name="face_enroll_no_camera">Daily OS потрібна камера, щоб налаштувати обличчя</string>
+    <string name="face_enroll_camera_failed">Камера не спрацювала: %1$s</string>
+    <string name="face_enroll_cancel">Скасувати</string>
 </resources>

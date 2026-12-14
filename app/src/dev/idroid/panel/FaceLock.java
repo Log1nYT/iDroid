@@ -5,6 +5,7 @@ package dev.idroid.panel;
 import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.biometrics.BiometricPrompt;
@@ -32,6 +33,11 @@ import android.widget.TextView;
  * again, and a match puts iOS's lock screen away (FaceIdLink). The phone's screen going off
  * locks iOS as well, and iOS locking by itself (its side button or auto-lock) brings the
  * cover back, which then asks at the first tap.
+ *
+ * Where a face is set up in Daily OS's settings (FaceEnrollActivity), the clear cover first
+ * looks with the front camera (FaceScan) and puts iOS's lock screen away when the face
+ * matches, with a small badge at the top while it looks. After two misses, or when the camera
+ * fails, it asks Android as above, so the phone's PIN always opens it.
  */
 final class FaceLock extends LinearLayout {
     static final int REQUEST = 73;
@@ -43,6 +49,9 @@ final class FaceLock extends LinearLayout {
     private CancellationSignal cancel;
     private boolean ios;        // Face ID on iOS's lock screen: the clear cover
     private boolean here;       // the activity is resumed
+    private final TextView badge;  // what the camera look is doing, over iOS's lock screen
+    private FaceScan scan;
+    private int misses;         // camera looks that found no match since the cover came up
 
     FaceLock(Activity a) {
         super(a);
@@ -79,6 +88,16 @@ final class FaceLock extends LinearLayout {
         retry.setBackground(pill);
         retry.setOnClickListener(v -> ask());
         addView(retry);
+        badge = new TextView(a);
+        badge.setTextColor(0xFFF5F5F7);
+        badge.setTextSize(14);
+        badge.setGravity(Gravity.CENTER);
+        badge.setPadding((int) (16 * dp), (int) (8 * dp), (int) (16 * dp), (int) (8 * dp));
+        GradientDrawable chip = new GradientDrawable();
+        chip.setColor(0x99000000);
+        chip.setCornerRadius(18 * dp);
+        badge.setBackground(chip);
+        badge.setVisibility(GONE);
         setOnClickListener(v -> { if (ios) ask(); });
         FaceIdLink.listen(iosLocked -> {
             if (!iosLocked || !ios || !here || locked) return;
@@ -94,6 +113,8 @@ final class FaceLock extends LinearLayout {
         message.setText(null);
         setBackgroundColor(ios ? Color.TRANSPARENT : Color.BLACK);
         for (int i = 0; i < getChildCount(); i++) getChildAt(i).setVisibility(ios ? INVISIBLE : VISIBLE);
+        misses = 0;
+        badge(0);
         setAlpha(1);
         setVisibility(VISIBLE);
     }
@@ -104,6 +125,12 @@ final class FaceLock extends LinearLayout {
 
     /** The activity stopped: away from now on, unless it is the phone's own screen for its PIN. */
     void away() {
+        if (scan != null) {  // the camera is the app's only while it is on screen
+            scan.cancel();
+            scan = null;
+            prompting = false;
+            badge(0);
+        }
         if (prompting) return;  // the phone's own PIN screen over the app: not away
         here = false;
         if (awaySince == 0) awaySince = SystemClock.elapsedRealtime();
@@ -139,6 +166,11 @@ final class FaceLock extends LinearLayout {
 
     private void ask() {
         if (!locked || prompting || activity.isFinishing()) return;
+        if (ios && here && misses < 2 && cameraFace(activity)) {
+            look();
+            return;
+        }
+        badge(0);
         message.setText(null);
         String title = activity.getString(R.string.lock_prompt);
         if (Build.VERSION.SDK_INT >= 29) {
@@ -179,6 +211,60 @@ final class FaceLock extends LinearLayout {
         activity.startActivityForResult(i, REQUEST);
     }
 
+    /** Whether a face is set up and the camera may be used for it. */
+    static boolean cameraFace(android.content.Context c) {
+        return c.checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                && FaceTemplates.enrolled(c);
+    }
+
+    /** One look with the front camera; a miss leaves the badge saying so, and a tap looks again. */
+    private void look() {
+        prompting = true;
+        badge(R.string.face_scan_looking);
+        scan = FaceScan.start(activity, new FaceScan.Result() {
+            @Override
+            public void matched() {
+                scan = null;
+                prompting = false;
+                badge(0);
+                unlock();
+            }
+
+            @Override
+            public void missed(boolean noFace, String why) {
+                scan = null;
+                prompting = false;
+                boolean failed = why != null && !"time".equals(why);
+                misses = failed ? 2 : misses + 1;
+                if (misses >= 2) {  // the phone's own face unlock or PIN from here
+                    ask();
+                    return;
+                }
+                badge(noFace ? R.string.face_scan_no_face : R.string.face_scan_no_match);
+            }
+        });
+    }
+
+    private void badge(int text) {
+        if (text == 0) {
+            badge.setVisibility(GONE);
+            return;
+        }
+        badge.setText(text);
+        if (badge.getParent() == null) {
+            float dp = getResources().getDisplayMetrics().density;
+            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            lp.topMargin = (int) (64 * dp);
+            android.view.ViewGroup parent = (android.view.ViewGroup) getParent();
+            if (parent instanceof android.widget.FrameLayout) parent.addView(badge, lp);
+            else addView(badge, 0);
+        }
+        badge.setVisibility(VISIBLE);
+        badge.bringToFront();
+    }
+
     @SuppressWarnings("deprecation")
     @android.annotation.TargetApi(29)
     private static void allowCredential(BiometricPrompt.Builder b) {
@@ -194,6 +280,8 @@ final class FaceLock extends LinearLayout {
     private void unlock() {
         locked = false;
         ever = true;
+        misses = 0;
+        badge(0);
         if (ios) FaceIdLink.unlock();
         animate().alpha(0).setDuration(220).withLayer().withEndAction(() -> {
             if (!locked) setVisibility(GONE);

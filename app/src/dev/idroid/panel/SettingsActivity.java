@@ -401,6 +401,25 @@ public final class SettingsActivity extends Activity {
             Daily.setIosFaceId(this, !faceId);
             go(Page.MAIN);
         });
+        if (faceId) {
+            boolean face = FaceTemplates.enrolled(this);
+            row(g, getString(R.string.face_camera), getString(face ? R.string.face_camera_on : R.string.face_camera_off), v -> {
+                if (!face) {
+                    startActivity(new android.content.Intent(this, FaceEnrollActivity.class));
+                    return;
+                }
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle(R.string.face_camera)
+                        .setItems(new CharSequence[]{getString(R.string.face_camera_again), getString(R.string.face_camera_forget)}, (d, which) -> {
+                            if (which == 0) startActivity(new android.content.Intent(this, FaceEnrollActivity.class));
+                            else {
+                                FaceTemplates.forget(this);
+                                render();
+                            }
+                        })
+                        .show();
+            });
+        }
         row(g, getString(R.string.apps_title), getString(R.string.daily_apps_detail),
                 v -> startActivity(new android.content.Intent(this, AppsActivity.class)));
         row(g, getString(R.string.daily_vendor), getString(R.string.daily_vendor_detail), v -> {
