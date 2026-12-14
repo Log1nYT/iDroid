@@ -303,6 +303,10 @@ public final class SettingsActivity extends Activity {
         }
         boolean iosCalls = Daily.iosCalls(this);
         row(g, getString(R.string.daily_ios_calls), getString(iosCalls ? R.string.daily_ios_calls_on : R.string.daily_ios_calls_off), v -> {
+            if (iosCalls && !Calls.isDefaultDialer(this)) {
+                // On, but Android gives its calls to another app: ask to be the phone app.
+                if (Calls.requestDefaultDialer(this) != null) return;
+            }
             Daily.setIosCalls(this, !iosCalls);
             go(Page.MAIN);
         });

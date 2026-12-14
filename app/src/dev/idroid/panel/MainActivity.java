@@ -153,6 +153,7 @@ public final class MainActivity extends Activity {
         if (askForLocation()) return;  // one question at a time; the rest at the next start
         if (askForPhoneState()) return;
         if (askForSms()) return;
+        if (askForCalls()) return;
         if (Build.VERSION.SDK_INT < 33 || !Daily.background(this)) return;
         if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
             return;
@@ -206,6 +207,31 @@ public final class MainActivity extends Activity {
         p.edit().putBoolean("asked-sms", true).apply();
         requestPermissions(want.toArray(new String[0]), 75);
         return true;
+    }
+
+    /**
+     * Calls in iOS's own call screen (CallLink): Android places a call iOS starts only with the
+     * call permission, and hands its calls to this app only while it is the default phone app.
+     * The permissions are asked once; then, once, Android's own question about the phone app.
+     */
+    private boolean askForCalls() {
+        if (!Daily.iosCalls(this)) return false;
+        android.content.SharedPreferences p = getSharedPreferences("daily", MODE_PRIVATE);
+        if (!p.getBoolean("asked-calls", false)) {
+            java.util.List<String> want = new java.util.ArrayList<>();
+            String[] need = {android.Manifest.permission.CALL_PHONE, android.Manifest.permission.READ_CALL_LOG,
+                    android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.READ_PHONE_STATE};
+            for (String permission : need)
+                if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) want.add(permission);
+            p.edit().putBoolean("asked-calls", true).apply();
+            if (!want.isEmpty()) {
+                requestPermissions(want.toArray(new String[0]), 76);
+                return true;
+            }
+        }
+        if (p.getBoolean("asked-dialer", false) || Calls.isDefaultDialer(this)) return false;
+        p.edit().putBoolean("asked-dialer", true).apply();
+        return Calls.requestDefaultDialer(this) != null;
     }
 
     private void handleQuickActions(android.content.Intent intent) {
@@ -675,6 +701,7 @@ public final class MainActivity extends Activity {
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
         if (request == 74) WifiLink.locationChanged();
+        if (request == 76) askForCalls();  // then Android's question about the phone app
         if (request == CameraLink.REQUEST && camera != null)
             camera.permissionResult(results.length != 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
     }

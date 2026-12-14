@@ -242,7 +242,7 @@ final class Daily {
      * solid. Those are most of the GPU's work in a frame here: off unless turned on.
      */
     static boolean lightGraphics(Context c) {
-        return prefs(c).getBoolean(LIGHT_GRAPHICS, false);
+        return prefs(c).getBoolean(LIGHT_GRAPHICS, true);
     }
 
     static void setLightGraphics(Context c, boolean on) {
